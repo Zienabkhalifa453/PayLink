@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Contracts: the public interface of every module (ADR-002).
+    Modules never reference each other; when one needs another it depends on an
+    interface or DTO here (e.g. Payments uses IFeeCalculator, implemented by Fees),
+    and the API host wires the implementation in.
+      Accounts/  Catalog/  Fees/ ...   one folder per owning module
+    Only interfaces, DTOs, enums and integration events: no logic, no module references.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\PayLink.SharedKernel\PayLink.SharedKernel.csproj" />
+  </ItemGroup>
+</Project>
