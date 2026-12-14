@@ -4,10 +4,13 @@
       Modules/    IModule contract the API host uses to plug modules in
       Money       rounding rules for decimal EGP amounts
       Results/    Result and Error for expected business failures
+      Http/       Error -> problem response (one error shape for the whole API)
       Messaging/  integration events, IEventBus and its in-process implementation
+      Security/   roles (D-21), access tokens and bearer authentication
     It holds no business rules and must never reference a module.
   -->
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
   </ItemGroup>
 </Project>

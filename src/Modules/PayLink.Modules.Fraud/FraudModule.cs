@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using PayLink.Modules.Fraud.Domain;
 using PayLink.SharedKernel.Modules;
 
 namespace PayLink.Modules.Fraud;
@@ -17,13 +19,17 @@ public sealed class FraudModule : IModule
 
     public IServiceCollection AddModule(IServiceCollection services, IConfiguration configuration)
     {
-        // Phase 2: register this module's services here.
+        services.AddOptions<FraudOptions>().Bind(configuration.GetSection(FraudOptions.SectionName));
+
+        // Scoped + IOptionsSnapshot: each request reads the current limits, so an edited
+        // appsettings.json applies to the next payment without a redeploy (FR-24).
+        services.AddScoped(provider => new FraudPolicy(provider.GetRequiredService<IOptionsSnapshot<FraudOptions>>().Value));
         return services;
     }
 
     public IEndpointRouteBuilder MapEndpoints(IEndpointRouteBuilder endpoints)
     {
-        // Phase 2: map endpoints under /api/fraud, tagged "Fraud Checks" for OpenAPI.
+        // Phase 2 step 8: velocity record and blocks under /api/fraud.
         return endpoints;
     }
 }

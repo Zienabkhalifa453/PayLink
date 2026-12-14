@@ -30,10 +30,10 @@ public sealed class FraudPolicyTests
 
     public static TheoryData<decimal, string?> GlobalAmountRange => new()
     {
-        { 4.99m, "AMOUNT_BELOW_MINIMUM" },
+        { 4.99m, "AMOUNT_BELOW_MIN" },
         { 5.00m, null },
         { 10_000.00m, null },
-        { 10_000.01m, "AMOUNT_ABOVE_MAXIMUM" },
+        { 10_000.01m, "AMOUNT_ABOVE_MAX" },
     };
 
     [Fact]
@@ -57,7 +57,7 @@ public sealed class FraudPolicyTests
     [Fact]
     public void Sixth_payment_within_60_seconds_is_rejected()
     {
-        AssertRejected("VELOCITY_LIMIT_REACHED", _clean with { PaymentsInVelocityWindow = 5 });
+        AssertRejected("VELOCITY_BLOCKED", _clean with { PaymentsInVelocityWindow = 5 });
     }
 
     [Fact]
@@ -91,8 +91,8 @@ public sealed class FraudPolicyTests
     [Fact]
     public void Biller_service_range_can_narrow_the_global_range()
     {
-        AssertRejected("AMOUNT_BELOW_MINIMUM", _clean with { Amount = 9m, ServiceMinAmount = 10m });
-        AssertRejected("AMOUNT_ABOVE_MAXIMUM", _clean with { Amount = 600m, ServiceMaxAmount = 500m });
+        AssertRejected("AMOUNT_BELOW_MIN", _clean with { Amount = 9m, ServiceMinAmount = 10m });
+        AssertRejected("AMOUNT_ABOVE_MAX", _clean with { Amount = 600m, ServiceMaxAmount = 500m });
     }
 
     [Fact]
@@ -100,8 +100,8 @@ public sealed class FraudPolicyTests
     {
         var verified = _clean with { VerificationLevel = VerificationLevel.Verified };
 
-        AssertRejected("AMOUNT_BELOW_MINIMUM", verified with { Amount = 3m, ServiceMinAmount = 1m });
-        AssertRejected("AMOUNT_ABOVE_MAXIMUM", verified with { Amount = 15_000m, ServiceMaxAmount = 20_000m });
+        AssertRejected("AMOUNT_BELOW_MIN", verified with { Amount = 3m, ServiceMinAmount = 1m });
+        AssertRejected("AMOUNT_ABOVE_MAX", verified with { Amount = 15_000m, ServiceMaxAmount = 20_000m });
     }
 
     [Fact]
@@ -153,8 +153,8 @@ public sealed class FraudPolicyTests
         };
 
         AssertRejected("ACCOUNT_BLOCKED", everythingWrong);
-        AssertRejected("VELOCITY_LIMIT_REACHED", everythingWrong with { AccountBlocked = false });
-        AssertRejected("AMOUNT_ABOVE_MAXIMUM", everythingWrong with { AccountBlocked = false, PaymentsInVelocityWindow = 0 });
+        AssertRejected("VELOCITY_BLOCKED", everythingWrong with { AccountBlocked = false });
+        AssertRejected("AMOUNT_ABOVE_MAX", everythingWrong with { AccountBlocked = false, PaymentsInVelocityWindow = 0 });
     }
 
     private void AssertRejected(string expectedCode, FraudCheckContext context)

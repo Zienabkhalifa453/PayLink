@@ -1,12 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <!--
     The API host (composition root). It wires modules together and owns
-    cross-cutting concerns: OpenAPI, health checks, configuration.
+    cross-cutting concerns: OpenAPI, health checks, authentication, configuration.
     Business logic does NOT live here.
   -->
   <ItemGroup>
     <PackageReference Include="Npgsql" />
     <PackageReference Include="Swashbuckle.AspNetCore" />
+    <!-- Only for the "dotnet ef" tool (adding migrations); not shipped. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
   </ItemGroup>
 
   <ItemGroup>

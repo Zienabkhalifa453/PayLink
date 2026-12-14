@@ -1,15 +1,15 @@
 using System.Net;
 using System.Text.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
+using PayLink.Api.IntegrationTests.Infrastructure;
 
 namespace PayLink.Api.IntegrationTests;
 
 /// <summary>
 /// Starts the real API in memory (no Docker, no database) and checks it boots
-/// and exposes its operational endpoints. Database-backed tests come in Phase 2.
+/// and exposes its operational endpoints. Database-backed tests use <see cref="PostgresApiFactory"/>.
 /// </summary>
-public sealed class ApiSmokeTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class ApiSmokeTests(ApiWithoutDatabaseFactory factory)
+    : IClassFixture<ApiWithoutDatabaseFactory>
 {
     private readonly HttpClient _client = factory.CreateClient();
 

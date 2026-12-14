@@ -1,27 +1,15 @@
 using System.Globalization;
 using System.Security.Cryptography;
+using PayLink.Modules.Payments.Domain.States;
 
 namespace PayLink.Modules.Payments.Domain;
 
 /// <summary>
 /// A bill payment and its life cycle (§2.5). Only the transitions in the brief are possible (FR-11).
+/// Each step is handed to the current <see cref="PaymentState"/>, which decides whether it is allowed.
 /// </summary>
 public sealed class Payment
 {
-    /// <summary>Every transition §2.5 allows. Anything not in this table is refused.</summary>
-    private static readonly HashSet<(PaymentStatus From, PaymentStatus To)> _allowedTransitions =
-    [
-        (PaymentStatus.Initiated, PaymentStatus.FundsHeld),
-        (PaymentStatus.Initiated, PaymentStatus.Rejected),
-        (PaymentStatus.FundsHeld, PaymentStatus.SentToBiller),
-        (PaymentStatus.SentToBiller, PaymentStatus.Completed),
-        (PaymentStatus.SentToBiller, PaymentStatus.Failed),
-        (PaymentStatus.SentToBiller, PaymentStatus.Unknown),
-        (PaymentStatus.Unknown, PaymentStatus.Completed),
-        (PaymentStatus.Unknown, PaymentStatus.Failed),
-        (PaymentStatus.Failed, PaymentStatus.Refunded),
-    ];
-
     private readonly List<PaymentStatusChange> _history = [];
 
     private Payment()
@@ -63,10 +51,12 @@ public sealed class Payment
     public DateTimeOffset UpdatedAt { get; private set; }
 
     /// <summary>Completed, Rejected and Refunded are final (§2.5).</summary>
-    public bool IsFinal =>
-        Status is PaymentStatus.Completed or PaymentStatus.Rejected or PaymentStatus.Refunded;
+    public bool IsFinal => State.IsFinal;
 
     public IReadOnlyList<PaymentStatusChange> History => _history;
+
+    /// <summary>The state object for <see cref="Status"/>. Only the status is stored, so loading from the database needs nothing more.</summary>
+    private PaymentState State => PaymentState.Of(Status);
 
     public static Payment Initiate(NewPayment details, DateTimeOffset now)
     {
@@ -93,75 +83,43 @@ public sealed class Payment
     }
 
     /// <summary>Initiated → FundsHeld: fraud checks passed and the wallet hold succeeded.</summary>
-    public void MarkFundsHeld(DateTimeOffset now) => MoveTo(PaymentStatus.FundsHeld, "hold funds", now, null);
+    public void MarkFundsHeld(DateTimeOffset now) => State.HoldFunds(this, now);
 
     /// <summary>Initiated → Rejected: a fraud check failed or funds are insufficient.</summary>
-    public void Reject(string code, string reason, DateTimeOffset now)
-    {
-        MoveTo(PaymentStatus.Rejected, "be rejected", now, reason);
-        FailureCode = code;
-        FailureReason = reason;
-    }
+    public void Reject(string code, string reason, DateTimeOffset now) => State.Reject(this, code, reason, now);
 
     /// <summary>FundsHeld → SentToBiller: the request is going to the biller.</summary>
-    public void MarkSentToBiller(DateTimeOffset now) =>
-        MoveTo(PaymentStatus.SentToBiller, "be sent to the biller", now, null);
+    public void MarkSentToBiller(DateTimeOffset now) => State.SendToBiller(this, now);
 
     /// <summary>SentToBiller → Unknown: no answer within the timeout. The money stays held.</summary>
-    public void MarkUnknown(DateTimeOffset now) =>
-        MoveTo(PaymentStatus.Unknown, "time out", now, "No answer from the biller in time.");
+    public void MarkUnknown(DateTimeOffset now) => State.TimeOut(this, now);
 
     /// <summary>The biller confirmed (reply, callback, re-query or settlement file).</summary>
-    public TransitionResult Complete(string? billerReference, DateTimeOffset now)
-    {
-        if (Status == PaymentStatus.Completed)
-        {
-            return TransitionResult.IgnoredDuplicate;
-        }
-
-        if (!_allowedTransitions.Contains((Status, PaymentStatus.Completed)))
-        {
-            return TransitionResult.Conflict;
-        }
-
-        MoveTo(PaymentStatus.Completed, "complete", now, null);
-        BillerReference = billerReference;
-        return TransitionResult.Applied;
-    }
+    public TransitionResult Complete(string? billerReference, DateTimeOffset now) =>
+        State.Confirm(this, billerReference, now);
 
     /// <summary>The biller refused, or reconciliation proved it never received the payment.</summary>
-    public TransitionResult Fail(string code, string reason, DateTimeOffset now)
-    {
-        if (Status is PaymentStatus.Failed or PaymentStatus.Refunded)
-        {
-            return TransitionResult.IgnoredDuplicate;
-        }
-
-        if (!_allowedTransitions.Contains((Status, PaymentStatus.Failed)))
-        {
-            return TransitionResult.Conflict;
-        }
-
-        MoveTo(PaymentStatus.Failed, "fail", now, reason);
-        FailureCode = code;
-        FailureReason = reason;
-        return TransitionResult.Applied;
-    }
+    public TransitionResult Fail(string code, string reason, DateTimeOffset now) =>
+        State.Decline(this, code, reason, now);
 
     /// <summary>Failed → Refunded: the hold was released to the wallet.</summary>
-    public void MarkRefunded(DateTimeOffset now) => MoveTo(PaymentStatus.Refunded, "be refunded", now, null);
+    public void MarkRefunded(DateTimeOffset now) => State.Refund(this, now);
 
-    private void MoveTo(PaymentStatus to, string step, DateTimeOffset now, string? reason)
+    /// <summary>Called by the states only: records the change in the history and moves to <paramref name="to"/>.</summary>
+    internal void MoveTo(PaymentStatus to, DateTimeOffset now, string? reason)
     {
-        if (!_allowedTransitions.Contains((Status, to)))
-        {
-            throw new InvalidPaymentTransitionException(Status, step);
-        }
-
         _history.Add(new PaymentStatusChange(Status, to, now, reason));
         Status = to;
         UpdatedAt = now;
     }
+
+    internal void RecordFailure(string code, string reason)
+    {
+        FailureCode = code;
+        FailureReason = reason;
+    }
+
+    internal void RecordBillerReference(string? billerReference) => BillerReference = billerReference;
 
     /// <summary>PL-yyyyMMdd- plus 10 random hex digits (40 bits), e.g. PL-20261214-3F9A2C1B7D.</summary>
     private static string NewReference(DateTimeOffset now) =>
