@@ -37,6 +37,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PayLink.Api.IntegrationTest
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PayLink.ArchitectureTests", "tests\PayLink.ArchitectureTests\PayLink.ArchitectureTests.csproj", "{F39480FB-C69E-426F-9566-F47C0141C798}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PayLink.SharedKernel.Tests", "tests\PayLink.SharedKernel.Tests\PayLink.SharedKernel.Tests.csproj", "{8ABA11A2-F2C6-4BD2-93C6-6B46BBA3A18E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -203,6 +205,18 @@ Global
 		{F39480FB-C69E-426F-9566-F47C0141C798}.Release|x64.Build.0 = Release|Any CPU
 		{F39480FB-C69E-426F-9566-F47C0141C798}.Release|x86.ActiveCfg = Release|Any CPU
 		{F39480FB-C69E-426F-9566-F47C0141C798}.Release|x86.Build.0 = Release|Any CPU
+		{8ABA11A2-F2C6-4BD2-93C6-6B46BBA3A18E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8ABA11A2-F2C6-4BD2-93C6-6B46BBA3A18E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8ABA11A2-F2C6-4BD2-93C6-6B46BBA3A18E}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{8ABA11A2-F2C6-4BD2-93C6-6B46BBA3A18E}.Debug|x64.Build.0 = Debug|Any CPU
+		{8ABA11A2-F2C6-4BD2-93C6-6B46BBA3A18E}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{8ABA11A2-F2C6-4BD2-93C6-6B46BBA3A18E}.Debug|x86.Build.0 = Debug|Any CPU
+		{8ABA11A2-F2C6-4BD2-93C6-6B46BBA3A18E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8ABA11A2-F2C6-4BD2-93C6-6B46BBA3A18E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8ABA11A2-F2C6-4BD2-93C6-6B46BBA3A18E}.Release|x64.ActiveCfg = Release|Any CPU
+		{8ABA11A2-F2C6-4BD2-93C6-6B46BBA3A18E}.Release|x64.Build.0 = Release|Any CPU
+		{8ABA11A2-F2C6-4BD2-93C6-6B46BBA3A18E}.Release|x86.ActiveCfg = Release|Any CPU
+		{8ABA11A2-F2C6-4BD2-93C6-6B46BBA3A18E}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -222,5 +236,6 @@ Global
 		{238647B9-6D78-4543-98EF-1978B517E20D} = {538F2A43-6114-6D32-FD9B-C27BFA77DD39}
 		{CFEE5F9A-18E7-41B6-85AF-75AD5217A9C0} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{F39480FB-C69E-426F-9566-F47C0141C798} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{8ABA11A2-F2C6-4BD2-93C6-6B46BBA3A18E} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal

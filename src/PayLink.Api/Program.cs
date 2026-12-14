@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.OpenApi.Models;
 using PayLink.Api.Health;
 using PayLink.Api.Modules;
+using PayLink.SharedKernel.Messaging;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -18,6 +19,13 @@ builder.Services.AddSwaggerGen(options =>
 builder.Services
     .AddHealthChecks()
     .AddCheck<PostgresHealthCheck>("postgres", tags: ["ready"]);
+
+// One clock for the whole app; tests replace it with a fake to control time
+// (daily limits, quote expiry, velocity windows, retry delays).
+builder.Services.AddSingleton(TimeProvider.System);
+
+// Modules talk through integration events (Phase 2 step 1: in-process; later a broker).
+builder.Services.AddInProcessEventBus();
 
 // --- Modules (modular monolith) ---------------------------------------------
 builder.Services.AddPayLinkModules(builder.Configuration);
