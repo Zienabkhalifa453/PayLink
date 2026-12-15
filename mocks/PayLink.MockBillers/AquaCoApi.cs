@@ -24,7 +24,7 @@ public static partial class AquaCoApi
         name = "AquaCo",
         protocol = "SOAP-style XML, slow (Mock:AquaCoDelayMilliseconds, 3.9 s)",
         endpoint = "POST /aquaco/soap",
-        operations = new[] { "GetBill", "PayBill", "GetPaymentStatus" },
+        operations = new[] { "GetBill", "PayBill", "GetPaymentStatus", "GetSettlementFile (CSV inside the answer; AQ-404 for a day still to come)" },
         scenarios = new Dictionary<string, string>
         {
             ["any other 10-digit account"] = "owes 200.00; payment confirmed",
@@ -60,6 +60,7 @@ public static partial class AquaCoApi
                 "GetBill" => GetBill(operation),
                 "PayBill" => PayBill(operation, store),
                 "GetPaymentStatus" => GetPaymentStatus(operation, store),
+                "GetSettlementFile" => GetSettlementFile(operation, store),
                 _ => Fault("AQ-400", "Unknown operation."),
             };
         });
@@ -116,6 +117,30 @@ public static partial class AquaCoApi
             new XElement("Status", payment?.Status ?? "NOT_FOUND"),
             new XElement("Receipt", payment?.Receipt ?? string.Empty),
             new XElement("Code", payment?.Code ?? string.Empty)));
+    }
+
+    private static IResult GetSettlementFile(XElement operation, MockPaymentStore store)
+    {
+        if (!DateOnly.TryParseExact((string?)operation.Element("Date"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+        {
+            return Fault("AQ-400", "Date must be yyyy-MM-dd.");
+        }
+
+        if (day > DateOnly.FromDateTime(DateTime.UtcNow))
+        {
+            return Fault("AQ-404", "No settlement file for that day yet.");
+        }
+
+        var csv = new StringBuilder("reference,amount,receipt\n");
+        foreach (var payment in store.RecordedOn(Biller, day).Where(p => p.Status == "PAID"))
+        {
+            csv.Append(CultureInfo.InvariantCulture, $"{payment.Reference},{Amount(payment.Amount)},{payment.Receipt}\n");
+        }
+
+        return Respond(new XElement(
+            "GetSettlementFileResponse",
+            new XElement("Date", day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
+            new XElement("File", new XCData(csv.ToString()))));
     }
 
     private static IResult Respond(XElement body, int status = StatusCodes.Status200OK) =>

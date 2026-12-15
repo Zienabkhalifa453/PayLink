@@ -27,6 +27,6 @@ public static class FindingTypes
     /// <summary>Still Unknown after unknown.escalation_hours: a person must look.</summary>
     public const string UnknownTooLong = "UNKNOWN_TOO_LONG";
 
-    /// <summary>RED STUB.</summary>
-    public static bool ChangesThePayment(string type) => throw new NotImplementedException();
+    /// <summary>Only the two resolutions change a payment; everything else is a flag for support (D-13).</summary>
+    public static bool ChangesThePayment(string type) => type is ResolvedCompleted or ResolvedRefunded;
 }

@@ -10,6 +10,13 @@ internal static partial class BillerErrors
 
     public static Error InvalidInput(string message) => new("INVALID_INPUT", message, ErrorKind.Validation);
 
+    /// <summary>The biller has no settlement file for that day (yet): reconciliation waits, then raises FILE_MISSING (D-17).</summary>
+    public static Error SettlementMissing(string billerName, DateOnly date) =>
+        Error.NotFound("SETTLEMENT_FILE_MISSING", $"{billerName} has no settlement file for {Day(date)}.");
+
+    /// <summary>A business day as billers write it in URLs and files: yyyy-MM-dd.</summary>
+    public static string Day(DateOnly date) => date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
     /// <summary>
     /// The biller's refusal in PayLink's terms: a known code gets its clear reason; any other code becomes
     /// the generic BILLER_REFUSED and is logged, so it can be added to the mapping (US-5.02 AC3).

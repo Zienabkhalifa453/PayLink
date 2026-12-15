@@ -28,9 +28,6 @@ internal sealed class TopUpNetAdapter(
 
     public string BillerCode => "topupnet";
 
-    public Task<Result<SettlementFile>> GetSettlementAsync(DateOnly date, CancellationToken cancellationToken) =>
-        throw new NotImplementedException(); // RED STUB
-
     private HttpClient Client => clients.CreateClient(BillerHttp.ClientName);
 
     private TopUpNetOptions Options => options.CurrentValue;
@@ -68,6 +65,33 @@ internal sealed class TopUpNetAdapter(
 
         var status = response.IsSuccessStatusCode ? await response.Content.ReadFromJsonAsync<TopUpStatus>(cancellationToken) : null;
         return ToAnswer(status) ?? BillerAnswer.NoAnswer; // PENDING: still no result.
+    }
+
+    /// <summary>
+    /// GET settlements/{yyyy-MM-dd}: JSON with every top-up of the day and its result; only SUCCESS lines
+    /// were paid. 404 when there is no file.
+    /// </summary>
+    public async Task<Result<SettlementFile>> GetSettlementAsync(DateOnly date, CancellationToken cancellationToken)
+    {
+        using var response = await Client.GetAsync(BillerHttp.Path(Options, $"settlements/{BillerErrors.Day(date)}"), cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return BillerErrors.SettlementMissing(Name, date);
+        }
+
+        if (response.StatusCode != HttpStatusCode.OK)
+        {
+            throw new HttpRequestException($"{Name} answered {(int)response.StatusCode} to a settlement request.");
+        }
+
+        var file = await response.Content.ReadFromJsonAsync<TopUpSettlement>(_json, cancellationToken);
+        return new SettlementFile(
+            BillerCode,
+            date,
+            (file?.Transactions ?? [])
+                .Where(t => t.Status == "SUCCESS")
+                .Select(t => new SettlementLine(t.Reference, t.Amount, t.TransactionId))
+                .ToList());
     }
 
     public async Task<Result<BillerCallback>> ReadAsync(HttpRequest request, CancellationToken cancellationToken)
@@ -113,4 +137,8 @@ internal sealed class TopUpNetAdapter(
     };
 
     private sealed record TopUpStatus(string? Reference, string? Status, string? TransactionId, string? Code);
+
+    private sealed record TopUpSettlement(List<TopUpSettlementLine>? Transactions);
+
+    private sealed record TopUpSettlementLine(string Reference, decimal Amount, string? Status, string? TransactionId);
 }

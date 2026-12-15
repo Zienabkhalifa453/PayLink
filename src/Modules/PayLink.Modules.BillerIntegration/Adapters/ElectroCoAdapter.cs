@@ -17,9 +17,6 @@ internal sealed class ElectroCoAdapter(
 
     public string BillerCode => "electroco";
 
-    public Task<Result<SettlementFile>> GetSettlementAsync(DateOnly date, CancellationToken cancellationToken) =>
-        throw new NotImplementedException(); // RED STUB
-
     private HttpClient Client => clients.CreateClient(BillerHttp.ClientName);
 
     private ElectroCoOptions Options => options.CurrentValue;
@@ -81,7 +78,30 @@ internal sealed class ElectroCoAdapter(
         };
     }
 
+    /// <summary>GET settlements/{yyyy-MM-dd}: JSON, one entry per payment ElectroCo recorded as PAID that day; 404 when there is no file.</summary>
+    public async Task<Result<SettlementFile>> GetSettlementAsync(DateOnly date, CancellationToken cancellationToken)
+    {
+        using var response = await Client.GetAsync(BillerHttp.Path(Options, $"settlements/{BillerErrors.Day(date)}"), cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return BillerErrors.SettlementMissing(Name, date);
+        }
+
+        if (response.StatusCode != HttpStatusCode.OK)
+        {
+            throw new HttpRequestException($"{Name} answered {(int)response.StatusCode} to a settlement request.");
+        }
+
+        var file = await response.Content.ReadFromJsonAsync<Settlement>(cancellationToken);
+        return new SettlementFile(
+            BillerCode, date, (file?.Payments ?? []).ConvertAll(p => new SettlementLine(p.Reference, p.Amount, p.ReceiptNumber)));
+    }
+
     private sealed record Bill(decimal AmountDue);
 
     private sealed record PaymentStatus(string? Status, string? ReceiptNumber, string? Code);
+
+    private sealed record Settlement(List<SettlementPayment>? Payments);
+
+    private sealed record SettlementPayment(string Reference, decimal Amount, string? ReceiptNumber);
 }

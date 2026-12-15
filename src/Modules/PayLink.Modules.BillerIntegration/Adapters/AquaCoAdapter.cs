@@ -22,9 +22,6 @@ internal sealed class AquaCoAdapter(
 
     public string BillerCode => "aquaco";
 
-    public Task<Result<SettlementFile>> GetSettlementAsync(DateOnly date, CancellationToken cancellationToken) =>
-        throw new NotImplementedException(); // RED STUB
-
     private AquaCoOptions Options => options.CurrentValue;
 
     public async Task<Result<decimal>> InquireAsync(string accountNumber, CancellationToken cancellationToken)
@@ -70,6 +67,40 @@ internal sealed class AquaCoAdapter(
             "NOT_FOUND" => BillerAnswer.NotFound,
             _ => BillerAnswer.NoAnswer,
         };
+    }
+
+    /// <summary>
+    /// GetSettlementFile: AquaCo's file is CSV (header "reference,amount,receipt") inside the SOAP answer;
+    /// fault AQ-404 means there is no file for that day.
+    /// </summary>
+    public async Task<Result<SettlementFile>> GetSettlementAsync(DateOnly date, CancellationToken cancellationToken)
+    {
+        var (body, fault) = await CallAsync(new XElement("GetSettlementFile", new XElement("Date", BillerErrors.Day(date))), cancellationToken);
+        if (fault == "AQ-404")
+        {
+            return BillerErrors.SettlementMissing(Name, date);
+        }
+
+        if (fault is not null || body?.Name.LocalName != "GetSettlementFileResponse")
+        {
+            throw new HttpRequestException($"{Name} gave no settlement file (fault {fault ?? "none"}).");
+        }
+
+        var lines = new List<SettlementLine>();
+        var rows = ((string?)body.Element("File") ?? string.Empty)
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        foreach (var row in rows.Skip(1))
+        {
+            var cells = row.Split(',');
+            if (cells.Length < 2 || !decimal.TryParse(cells[1], NumberStyles.Number, CultureInfo.InvariantCulture, out var amount))
+            {
+                throw new HttpRequestException($"{Name} settlement line is not \"reference,amount,receipt\": {row}");
+            }
+
+            lines.Add(new SettlementLine(cells[0], amount, cells.Length > 2 && cells[2].Length > 0 ? cells[2] : null));
+        }
+
+        return new SettlementFile(BillerCode, date, lines);
     }
 
     /// <summary>Sends one operation; returns the answer element, or the fault code.</summary>

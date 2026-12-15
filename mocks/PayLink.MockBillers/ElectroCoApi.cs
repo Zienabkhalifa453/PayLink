@@ -20,7 +20,7 @@ public static partial class ElectroCoApi
         name = "ElectroCo",
         protocol = "REST/JSON, synchronous",
         basePath = "/electroco/api/v1",
-        operations = new[] { "GET bills/{meterNumber}", "POST payments", "GET payments/{reference}" },
+        operations = new[] { "GET bills/{meterNumber}", "POST payments", "GET payments/{reference}", "GET settlements/{yyyy-MM-dd}" },
         scenarios = new Dictionary<string, string>
         {
             ["any other 11-digit meter"] = "owes 350.00; payment confirmed at once",
@@ -29,8 +29,12 @@ public static partial class ElectroCoApi
             ["meter ending 913"] = "payment taken but never answered; a status inquiry says PAID",
             ["meter ending 914"] = "payment refused but never answered; a status inquiry says REFUSED",
             ["meter ending 915"] = "no answer to the payment or to status inquiries",
+            ["meter ending 916"] = "the reply refuses with E-41, but ElectroCo recorded it as PAID: it is in the settlement file (hard case #7)",
+            ["meter ending 917"] = "payment confirmed; the settlement file shows 1.00 more",
+            ["meter ending 918"] = "payment confirmed, but left out of the settlement file",
             ["meter ending 999"] = "payment refused with E-41 (meter disconnected)",
         },
+        settlement = "GET settlements/{day}: the PAID payments recorded that UTC day; 404 for a day still to come",
     };
 
     public static void MapElectroCo(this WebApplication app)
@@ -75,9 +79,10 @@ public static partial class ElectroCoApi
                 return Results.Empty; // PayLink hung up; the payment stays recorded.
             }
 
-            return payment.Status == "PAID"
+            // 916: ElectroCo's own records say PAID, but its reply says refused (hard case #7).
+            return payment.Status == "PAID" && !meter.EndsWith("916", StringComparison.Ordinal)
                 ? Results.Ok(new { status = "PAID", receiptNumber = payment.Receipt })
-                : Results.UnprocessableEntity(new { code = payment.Code, message = "Meter is disconnected." });
+                : Results.UnprocessableEntity(new { code = payment.Code ?? "E-41", message = "Meter is disconnected." });
         });
 
         api.MapGet("/payments/{reference}", async (string reference, MockPaymentStore store, HttpContext http) =>
@@ -94,6 +99,24 @@ public static partial class ElectroCoApi
             }
 
             return Results.Ok(new { status = payment.Status, receiptNumber = payment.Receipt, code = payment.Code });
+        });
+
+        api.MapGet("/settlements/{day}", (DateOnly day, MockPaymentStore store) =>
+        {
+            if (day > DateOnly.FromDateTime(DateTime.UtcNow))
+            {
+                return Results.NotFound(new { code = "NO_SETTLEMENT", message = "No settlement file for that day yet." });
+            }
+
+            var paid = store.RecordedOn(Biller, day)
+                .Where(p => p.Status == "PAID" && !p.Account.EndsWith("918", StringComparison.Ordinal))
+                .Select(p => new
+                {
+                    reference = p.Reference,
+                    amount = p.Account.EndsWith("917", StringComparison.Ordinal) ? p.Amount + 1.00m : p.Amount,
+                    receiptNumber = p.Receipt,
+                });
+            return Results.Ok(new { date = day, payments = paid });
         });
     }
 

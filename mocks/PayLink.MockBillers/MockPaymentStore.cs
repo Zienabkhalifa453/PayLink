@@ -3,7 +3,13 @@ using System.Collections.Concurrent;
 namespace PayLink.MockBillers;
 
 /// <summary>What a mock biller remembers about a payment, by PayLink's reference.</summary>
-public sealed record MockPayment(string Reference, string Account, decimal Amount, string Status, string? Receipt, string? Code);
+public sealed record MockPayment(string Reference, string Account, decimal Amount, string Status, string? Receipt, string? Code)
+{
+    /// <summary>When the biller recorded it: its settlement file for a (UTC) day lists that day's payments.</summary>
+    public DateTimeOffset RecordedAt { get; init; } = DateTimeOffset.UtcNow;
+
+    public DateOnly Day => DateOnly.FromDateTime(RecordedAt.UtcDateTime);
+}
 
 /// <summary>
 /// The mocks' memory of payments. A biller records a payment before it answers, so a payment whose
@@ -21,6 +27,14 @@ public sealed class MockPaymentStore
         _payments.TryGetValue(Key(biller, reference), out var payment) ? payment : null;
 
     public void Update(string biller, MockPayment payment) => _payments[Key(biller, payment.Reference)] = payment;
+
+    /// <summary>The biller's payments recorded on a (UTC) day, oldest first: what its settlement file is built from.</summary>
+    public IReadOnlyList<MockPayment> RecordedOn(string biller, DateOnly day) =>
+        _payments
+            .Where(p => p.Key.StartsWith(biller + ":", StringComparison.Ordinal) && p.Value.Day == day)
+            .Select(p => p.Value)
+            .OrderBy(p => p.RecordedAt)
+            .ToList();
 
     private static string Key(string biller, string reference) => $"{biller}:{reference}";
 }

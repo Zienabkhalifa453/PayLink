@@ -103,8 +103,26 @@ internal sealed partial class BillerGateway : IBillerGateway
         }
     }
 
-    public Task<Result<SettlementFile>> GetSettlementAsync(string billerCode, DateOnly date, CancellationToken cancellationToken = default) =>
-        throw new NotImplementedException(); // RED STUB
+    public async Task<Result<SettlementFile>> GetSettlementAsync(string billerCode, DateOnly date, CancellationToken cancellationToken = default)
+    {
+        if (!_adapters.TryGetValue(billerCode, out var adapter))
+        {
+            return Missing(billerCode);
+        }
+
+        // A file can be long: its own, longer timeout instead of the live one.
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(_options.CurrentValue.SettlementTimeoutSeconds));
+        try
+        {
+            return await adapter.GetSettlementAsync(date, timeout.Token);
+        }
+        catch (Exception ex) when (IsNoAnswer(ex, cancellationToken) || ex is System.Text.Json.JsonException)
+        {
+            LogNoAnswer(_logger, billerCode, $"settlement file {BillerErrors.Day(date)}", ex.GetType().Name);
+            return _unavailable;
+        }
+    }
 
     private async Task<BillerAnswer> PayAsync(IBillerAdapter adapter, BillerPayment payment, CancellationToken cancellationToken)
     {

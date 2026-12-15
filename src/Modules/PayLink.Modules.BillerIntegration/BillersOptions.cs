@@ -13,6 +13,9 @@ public sealed class BillersOptions
 
     /// <summary>After the live timeout, how long PayLink keeps listening for a late answer (D-32).</summary>
     public int LateAnswerWaitSeconds { get; set; } = 120;
+
+    /// <summary>How long PayLink waits for a settlement file to download (reconciliation, D-13).</summary>
+    public int SettlementTimeoutSeconds { get; set; } = 30;
 }
 
 /// <summary>One biller error code translated into PayLink's terms (US-5.02).</summary>

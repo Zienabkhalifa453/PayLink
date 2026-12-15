@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using PayLink.Contracts.Billers;
+using PayLink.Contracts.Payments;
 using PayLink.Modules.Payments.Api;
 using PayLink.Modules.Payments.Application;
 using PayLink.Modules.Payments.Infrastructure;
@@ -33,6 +34,7 @@ public sealed class PaymentsModule : IModule
         services.AddScoped<PaymentService>();
         services.AddScoped<BillerResultHandler>();
         services.AddScoped<PaymentFollowUpService>();
+        services.AddScoped<IPaymentRecords, PaymentRecords>();
 
         // What other modules may use, through PayLink.Contracts: Biller Integration hands callbacks here.
         services.AddScoped<IBillerResultSink>(provider => provider.GetRequiredService<BillerResultHandler>());

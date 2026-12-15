@@ -26,7 +26,7 @@ public static partial class TopUpNetApi
         name = "TopUpNet",
         protocol = "REST/JSON, asynchronous: 202 ACCEPTED, then a signed callback",
         basePath = "/topupnet/v1",
-        operations = new[] { "POST topups", "GET topups/{reference}" },
+        operations = new[] { "POST topups", "GET topups/{reference}", "GET settlements/{yyyy-MM-dd} (every top-up with SUCCESS or FAILED)" },
         callback = $"POST to the request's callbackUrl, header {SignatureHeader}: sha256=<hex HMAC of the body>",
         scenarios = new Dictionary<string, string>
         {
@@ -67,6 +67,17 @@ public static partial class TopUpNetApi
             store.Find(Biller, reference) is { } payment
                 ? Results.Ok(new { status = payment.Status, transactionId = payment.Receipt, code = payment.Code })
                 : Results.NotFound(new { status = "NOT_FOUND" }));
+
+        api.MapGet("/settlements/{day}", (DateOnly day, MockPaymentStore store) =>
+            day > DateOnly.FromDateTime(DateTime.UtcNow)
+                ? Results.NotFound(new { code = "NO_SETTLEMENT", message = "No settlement file for that day yet." })
+                : Results.Ok(new
+                {
+                    date = day,
+                    transactions = store.RecordedOn(Biller, day)
+                        .Where(p => p.Status is "SUCCESS" or "FAILED")
+                        .Select(p => new { reference = p.Reference, amount = p.Amount, status = p.Status, transactionId = p.Receipt }),
+                }));
     }
 
     /// <summary>"sha256=" + the lower-case hex HMAC-SHA256 of the raw body.</summary>
