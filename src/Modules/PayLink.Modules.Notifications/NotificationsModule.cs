@@ -17,7 +17,7 @@ public sealed class NotificationsModule : IModule
 
     public IServiceCollection AddModule(IServiceCollection services, IConfiguration configuration)
     {
-        // Phase 2: register this module's services here.
+        services.AddScoped<Application.NotificationRetryService>();
         return services;
     }
 

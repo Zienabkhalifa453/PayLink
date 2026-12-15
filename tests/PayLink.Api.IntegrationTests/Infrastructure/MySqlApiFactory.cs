@@ -75,13 +75,17 @@ public sealed class MySqlApiFactory : WebApplicationFactory<Program>, IAsyncLife
         builder.UseSetting("Billers:TopUpNet:CallbackUrl", CallbackUrl);
         builder.UseSetting("Billers:TopUpNet:CallbackSecret", CallbackSecret);
 
-        // The tests run the follow-up rounds themselves, at a time they choose.
+        // The tests run the follow-up and notification retry rounds themselves, at a time they choose.
         builder.UseSetting("Payments:FollowUpPollSeconds", "0");
+        builder.UseSetting("Notifications:PollSeconds", "0");
 
         builder.ConfigureTestServices(services =>
         {
             // "billers" is the Biller Integration module's HTTP client: send it to the in-memory mocks.
             services.AddHttpClient("billers").ConfigurePrimaryHttpMessageHandler(() => _billers.Server.CreateHandler());
+
+            // "notifications" is the Notifications module's HTTP client: the mock SMS/push provider runs in the same mock app.
+            services.AddHttpClient("notifications").ConfigurePrimaryHttpMessageHandler(() => _billers.Server.CreateHandler());
 
             // Billers that exist only in the tests: a new biller is an adapter plus configuration (hard case #8).
             services.AddSingleton<IBillerAdapter>(new TestBillerAdapter(TestBillerAdapter.NetLink));
