@@ -81,5 +81,8 @@ and talk to each other only through public interfaces. Architecture tests fail t
 - [DevOps foundation: layout, pipeline, branch rules, team workflow](docs/devops/README.md)
 - Requirements: `docs/requirements.md`
 - Design diagrams: `docs/design/`
-- Architecture decisions: `docs/adr/` (e.g. [ADR-003: MySQL instead of PostgreSQL](docs/adr/ADR-003-mysql-database.md))
+- Architecture decisions: `docs/adr/`:
+  [ADR-003: MySQL instead of PostgreSQL](docs/adr/ADR-003-mysql-database.md),
+  [ADR-004: transactional outbox for payment events](docs/adr/ADR-004-transactional-outbox.md),
+  [ADR-005: ElectroCo API v2 inside its adapter](docs/adr/ADR-005-electroco-api-v2.md)
 - AI prompt log: `docs/prompt-log.md`
