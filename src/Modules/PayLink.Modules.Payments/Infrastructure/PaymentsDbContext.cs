@@ -31,6 +31,9 @@ public sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> option
 
     public DbSet<PayerLock> PayerLocks => Set<PayerLock>();
 
+    /// <summary>ADR-004: events saved with the change that caused them, sent afterwards by the relay.</summary>
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
     public static DbContextOptionsBuilder Configure(DbContextOptionsBuilder options, string connectionString) =>
         options
             .UseMySql(connectionString, ServerVersion, mysql => mysql

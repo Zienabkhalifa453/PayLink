@@ -14,6 +14,7 @@ public static class MessagingServiceCollectionExtensions
     {
         services.TryAddSingleton<InProcessEventQueue>();
         services.TryAddSingleton<IEventBus, InProcessEventBus>();
+        services.TryAddSingleton<IIntegrationEventDispatcher, IntegrationEventDispatcher>();
         services.AddHostedService<InProcessEventDispatcher>();
         return services;
     }
