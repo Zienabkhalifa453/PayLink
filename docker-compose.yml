@@ -57,6 +57,7 @@ services:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       ConnectionStrings__PayLink: "Server=db;Port=3306;Database=${DB_NAME:-paylink};User=${DB_USER:-paylink};Password=${DB_PASSWORD:-paylink_dev}"
       Billers__MockBaseUrl: http://mock-billers:8080
+      Notifications__ProviderBaseUrl: http://mock-billers:8080
       # Where TopUpNet (in its container) sends results: the api container.
       Billers__TopUpNet__CallbackUrl: http://api:8080/api/biller-integration/callbacks/topupnet
       Billers__TopUpNet__CallbackSecret: ${TOPUPNET_CALLBACK_SECRET:-local-topupnet-callback-secret}

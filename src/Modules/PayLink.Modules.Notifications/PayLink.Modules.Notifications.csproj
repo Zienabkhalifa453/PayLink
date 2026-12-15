@@ -1,3 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Framework + SharedKernel references come from src/Modules/Directory.Build.props. -->
+  <!-- Framework + SharedKernel + Contracts references come from src/Modules/Directory.Build.props. -->
+  <ItemGroup>
+    <PackageReference Include="Pomelo.EntityFrameworkCore.MySql" />
+    <!-- Direct, so the patched version wins over the older one Pomelo asks for (and for MySqlException). -->
+    <PackageReference Include="MySqlConnector" />
+    <PackageReference Include="EFCore.NamingConventions" />
+  </ItemGroup>
 </Project>

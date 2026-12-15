@@ -29,11 +29,13 @@ public sealed class MockBillersApp
         {
             service = "PayLink Mock Billers",
             billers = new object[] { ElectroCoApi.Description, AquaCoApi.Description, TopUpNetApi.Description },
+            notifications = NotificationProvidersApi.Description,
         }));
 
         app.MapElectroCo();
         app.MapAquaCo();
         app.MapTopUpNet();
+        app.MapNotificationProviders();
         return app;
     }
 }
