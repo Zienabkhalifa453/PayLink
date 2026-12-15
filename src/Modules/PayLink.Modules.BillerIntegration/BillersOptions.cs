@@ -41,6 +41,20 @@ public abstract class BillerConnectionOptions
 public sealed class ElectroCoOptions : BillerConnectionOptions
 {
     public const string SectionName = "Billers:ElectroCo";
+
+    /// <summary>
+    /// billers.electroco.api_version: "v1" (amounts in pounds) or "v2" (whole piasters, signed requests, US-5.05).
+    /// Read on every call, so a change applies without a restart.
+    /// </summary>
+    public string ApiVersion { get; set; } = "v1";
+
+    /// <summary>ElectroCo API v2's path under <see cref="BillersOptions.MockBaseUrl"/>; <see cref="BillerConnectionOptions.BasePath"/> is v1's.</summary>
+    public string V2BasePath { get; set; } = "electroco/api/v2";
+
+    /// <summary>The key ElectroCo issued for signing v2 requests. Only in development settings or an environment secret.</summary>
+    public string SigningKey { get; set; } = string.Empty;
+
+    internal bool UsesV2 => ApiVersion == "v2";
 }
 
 public sealed class AquaCoOptions : BillerConnectionOptions

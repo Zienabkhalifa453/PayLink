@@ -24,7 +24,11 @@ public sealed class BillerIntegrationModule : IModule
     public IServiceCollection AddModule(IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<BillersOptions>().Bind(configuration.GetSection(BillersOptions.SectionName));
-        services.AddOptions<ElectroCoOptions>().Bind(configuration.GetSection(ElectroCoOptions.SectionName));
+        services.AddOptions<ElectroCoOptions>()
+            .Bind(configuration.GetSection(ElectroCoOptions.SectionName))
+            .Validate(o => o.ApiVersion is "v1" or "v2", "Billers:ElectroCo:ApiVersion must be v1 or v2.")
+            .Validate(o => !o.UsesV2 || o.SigningKey.Length >= 16, "Billers:ElectroCo:SigningKey must have at least 16 characters when ApiVersion is v2.")
+            .ValidateOnStart();
         services.AddOptions<AquaCoOptions>().Bind(configuration.GetSection(AquaCoOptions.SectionName));
         services.AddOptions<TopUpNetOptions>()
             .Bind(configuration.GetSection(TopUpNetOptions.SectionName))

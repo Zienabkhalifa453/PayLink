@@ -46,6 +46,8 @@ services:
     environment:
       # Signs TopUpNet callbacks; the API checks the signature with the same secret (D-23).
       Mock__TopUpNetCallbackSecret: ${TOPUPNET_CALLBACK_SECRET:-local-topupnet-callback-secret}
+      # The key ElectroCo API v2 checks request signatures with (US-5.05); the API signs with the same key.
+      Mock__ElectroCoSigningKey: ${ELECTROCO_SIGNING_KEY:-local-electroco-signing-key}
 
   api:
     build:
@@ -61,6 +63,9 @@ services:
       # Where TopUpNet (in its container) sends results: the api container.
       Billers__TopUpNet__CallbackUrl: http://api:8080/api/biller-integration/callbacks/topupnet
       Billers__TopUpNet__CallbackSecret: ${TOPUPNET_CALLBACK_SECRET:-local-topupnet-callback-secret}
+      # billers.electroco.api_version: v1, or v2 (piasters, signed requests). Switch back to v1 with no other change.
+      Billers__ElectroCo__ApiVersion: ${ELECTROCO_API_VERSION:-v1}
+      Billers__ElectroCo__SigningKey: ${ELECTROCO_SIGNING_KEY:-local-electroco-signing-key}
     ports:
       - "${API_PORT:-5080}:8080"
     depends_on:
