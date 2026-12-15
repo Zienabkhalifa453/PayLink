@@ -48,6 +48,18 @@ Tests with coverage (same as CI):
 dotnet test PayLink.sln --settings coverage.runsettings --collect "XPlat Code Coverage" --results-directory TestResults
 ```
 
+## Web console (React)
+
+`web/` is a React app for trying the whole system by hand: customers, agents, support and admins. It needs Node.js 20 or newer and an API on `http://localhost:5080`.
+
+```bash
+cd web
+npm install        # once
+npm run dev        # http://localhost:5173
+```
+
+See [web/README.md](web/README.md) for the screens and the test scenarios.
+
 ## Architecture
 
 A **modular monolith**: one deployable API, split into modules that each own their code, tests and data,
