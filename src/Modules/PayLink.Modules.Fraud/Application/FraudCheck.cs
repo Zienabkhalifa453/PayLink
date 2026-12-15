@@ -5,7 +5,7 @@ using PayLink.SharedKernel.Results;
 namespace PayLink.Modules.Fraud.Application;
 
 /// <summary>The fraud chain behind <see cref="IFraudCheck"/>, for the Payments module.</summary>
-internal sealed class FraudCheck(FraudPolicy policy, FraudOptions options) : IFraudCheck
+internal sealed class FraudCheck(FraudPolicy policy, FraudOptions options, IVelocityBlocks blocks) : IFraudCheck
 {
     public FraudWindows WindowsAt(DateTimeOffset now)
     {
@@ -15,6 +15,13 @@ internal sealed class FraudCheck(FraudPolicy policy, FraudOptions options) : IFr
         var startOfDay = new DateTimeOffset(localMidnight, zone.GetUtcOffset(localMidnight)).ToUniversalTime();
 
         return new FraudWindows(startOfDay, now.AddSeconds(-options.Velocity.WindowSeconds));
+    }
+
+    // RED (step 8): the block store is not used yet.
+    public Task<Result> CheckAsync(FraudCheckRequest request, CancellationToken cancellationToken)
+    {
+        _ = blocks;
+        return Task.FromResult(Check(request));
     }
 
     public Result Check(FraudCheckRequest request)
@@ -32,8 +39,6 @@ internal sealed class FraudCheck(FraudPolicy policy, FraudOptions options) : IFr
             ServiceMinAmount = request.ServiceMinAmount,
             ServiceMaxAmount = request.ServiceMaxAmount,
             Now = request.Now,
-
-            // Step 8 stores the 10-minute velocity block (D-14); until then only the window count applies.
             VelocityBlockedUntil = null,
         });
     }

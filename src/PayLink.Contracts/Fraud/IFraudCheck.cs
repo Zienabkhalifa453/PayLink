@@ -12,8 +12,11 @@ public interface IFraudCheck
     /// <summary>Where "today" (Africa/Cairo calendar day, D-01) and the velocity window (D-14) start.</summary>
     FraudWindows WindowsAt(DateTimeOffset now);
 
-    /// <summary>Manual block, then velocity, then single-payment range, then daily limit. The first failure wins.</summary>
-    Result Check(FraudCheckRequest request);
+    /// <summary>
+    /// Manual block, then velocity (including an active VELOCITY block), then single-payment range, then daily limit.
+    /// The first failure wins. The payment that overflows the velocity window also starts a VELOCITY block (D-14).
+    /// </summary>
+    Task<Result> CheckAsync(FraudCheckRequest request, CancellationToken cancellationToken = default);
 }
 
 public sealed record FraudWindows(DateTimeOffset StartOfDay, DateTimeOffset VelocityWindowStart);

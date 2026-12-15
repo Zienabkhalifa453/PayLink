@@ -182,7 +182,7 @@ public sealed class PaymentService(
         var recentPayments = await others.CountAsync(p => p.CreatedAt >= windows.VelocityWindowStart, ct);
 
         var payment = await db.Payments.FirstAsync(p => p.Id == paymentId, ct);
-        var check = fraud.Check(new FraudCheckRequest
+        var check = await fraud.CheckAsync(new FraudCheckRequest
         {
             CustomerId = quote.CustomerId,
             VerificationLevel = account.VerificationLevel,
@@ -194,7 +194,7 @@ public sealed class PaymentService(
             ServiceMinAmount = quote.ServiceMinAmount,
             ServiceMaxAmount = quote.ServiceMaxAmount,
             Now = now,
-        });
+        }, ct);
 
         // The funds are checked last, by the hold itself (D-37); a failed hold moves no money.
         var result = check.IsSuccess

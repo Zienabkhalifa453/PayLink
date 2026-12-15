@@ -17,7 +17,7 @@ public sealed class FraudCheckTests
         Velocity = { MaxPayments = 5, WindowSeconds = 60, BlockMinutes = 10 },
     };
 
-    private readonly FraudCheck _check = new(new FraudPolicy(_options), _options);
+    private readonly FraudCheck _check = new(new FraudPolicy(_options), _options, new NoBlocks());
 
     public static TheoryData<string, string> CairoDays => new()
     {
@@ -44,5 +44,15 @@ public sealed class FraudCheckTests
         var now = new DateTimeOffset(2026, 12, 15, 10, 0, 0, TimeSpan.Zero);
 
         Assert.Equal(now.AddSeconds(-60), _check.WindowsAt(now).VelocityWindowStart);
+    }
+
+    /// <summary>These tests only ask for the windows; no block is ever read.</summary>
+    private sealed class NoBlocks : IVelocityBlocks
+    {
+        public Task<DateTimeOffset?> ActiveUntilAsync(Guid customerId, DateTimeOffset now, CancellationToken cancellationToken) =>
+            Task.FromResult<DateTimeOffset?>(null);
+
+        public Task BlockAsync(Guid customerId, DateTimeOffset until, DateTimeOffset now, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
     }
 }
