@@ -27,6 +27,10 @@ internal sealed class TestBillerAdapter(string billerCode) : IBillerAdapter
             ? throw new HttpRequestException(HttpRequestError.ConnectionError, "Connection refused (test biller).")
             : Task.FromResult(BillerAnswer.Confirmed($"{billerCode.ToUpperInvariant()}-{payment.Reference}"));
 
+    /// <summary>NetLink and QuietCo send no settlement files: their runs end with FILE_MISSING once the file is due.</summary>
+    public Task<Result<SettlementFile>> GetSettlementAsync(DateOnly date, CancellationToken cancellationToken) =>
+        Task.FromResult<Result<SettlementFile>>(Error.NotFound("SETTLEMENT_FILE_MISSING", $"{billerCode} sends no settlement files."));
+
     public Task<BillerAnswer> QueryStatusAsync(string reference, CancellationToken cancellationToken) =>
         Task.FromResult(BillerAnswer.NotFound);
 }

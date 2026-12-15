@@ -21,6 +21,12 @@ public interface IBillerAdapter
     Task<BillerAnswer> PayAsync(BillerPayment payment, CancellationToken cancellationToken);
 
     Task<BillerAnswer> QueryStatusAsync(string reference, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The settlement file for one business day, read from this biller's own format (D-13). Fails with
+    /// SETTLEMENT_FILE_MISSING when the biller has no file for that day (yet).
+    /// </summary>
+    Task<Result<SettlementFile>> GetSettlementAsync(DateOnly date, CancellationToken cancellationToken);
 }
 
 /// <summary>A biller that sends results to PayLink on its own (D-12), e.g. TopUpNet.</summary>

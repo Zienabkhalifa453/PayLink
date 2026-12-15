@@ -30,7 +30,21 @@ public interface IBillerGateway
 
     /// <summary>Asks the biller what happened to a payment, by its reference. Never sends the payment again (D-31).</summary>
     Task<BillerAnswer> QueryStatusAsync(string billerCode, string reference, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetches the biller's settlement file for one business day (US-10.01, D-13): the payments the biller
+    /// says it received. Each biller has its own file format; the adapter reads it. Fails with
+    /// SETTLEMENT_FILE_MISSING when the biller has no file for that day (yet), or BILLER_UNAVAILABLE.
+    /// </summary>
+    Task<Result<SettlementFile>> GetSettlementAsync(string billerCode, DateOnly date, CancellationToken cancellationToken = default);
 }
+
+/// <summary>A biller's settlement file, already read from its format into PayLink terms.</summary>
+public sealed record SettlementFile(string BillerCode, DateOnly Date, IReadOnlyList<SettlementLine> Lines);
+
+/// <param name="Reference">PayLink's payment reference, as sent to the biller.</param>
+/// <param name="Amount">The amount the biller received (the bill amount, without PayLink's fee).</param>
+public sealed record SettlementLine(string Reference, decimal Amount, string? BillerReference);
 
 /// <param name="Reference">PayLink's unique payment reference; billers use it to spot duplicates.</param>
 /// <param name="AccountNumber">The customer's number at the biller: meter, account or phone number.</param>

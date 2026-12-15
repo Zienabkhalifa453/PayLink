@@ -28,6 +28,9 @@ internal sealed class TopUpNetAdapter(
 
     public string BillerCode => "topupnet";
 
+    public Task<Result<SettlementFile>> GetSettlementAsync(DateOnly date, CancellationToken cancellationToken) =>
+        throw new NotImplementedException(); // RED STUB
+
     private HttpClient Client => clients.CreateClient(BillerHttp.ClientName);
 
     private TopUpNetOptions Options => options.CurrentValue;

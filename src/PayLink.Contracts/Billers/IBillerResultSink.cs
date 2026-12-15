@@ -27,6 +27,9 @@ public enum BillerAnswerSource
 
     /// <summary>A status inquiry for an Unknown payment (D-31).</summary>
     StatusQuery,
+
+    /// <summary>The biller's settlement file, read by the nightly reconciliation (D-13).</summary>
+    Reconciliation,
 }
 
 /// <summary>What an answer did to the payment.</summary>

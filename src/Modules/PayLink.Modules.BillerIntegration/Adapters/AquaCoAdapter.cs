@@ -22,6 +22,9 @@ internal sealed class AquaCoAdapter(
 
     public string BillerCode => "aquaco";
 
+    public Task<Result<SettlementFile>> GetSettlementAsync(DateOnly date, CancellationToken cancellationToken) =>
+        throw new NotImplementedException(); // RED STUB
+
     private AquaCoOptions Options => options.CurrentValue;
 
     public async Task<Result<decimal>> InquireAsync(string accountNumber, CancellationToken cancellationToken)

@@ -103,6 +103,9 @@ internal sealed partial class BillerGateway : IBillerGateway
         }
     }
 
+    public Task<Result<SettlementFile>> GetSettlementAsync(string billerCode, DateOnly date, CancellationToken cancellationToken = default) =>
+        throw new NotImplementedException(); // RED STUB
+
     private async Task<BillerAnswer> PayAsync(IBillerAdapter adapter, BillerPayment payment, CancellationToken cancellationToken)
     {
         try

@@ -75,9 +75,10 @@ public sealed class MySqlApiFactory : WebApplicationFactory<Program>, IAsyncLife
         builder.UseSetting("Billers:TopUpNet:CallbackUrl", CallbackUrl);
         builder.UseSetting("Billers:TopUpNet:CallbackSecret", CallbackSecret);
 
-        // The tests run the follow-up and notification retry rounds themselves, at a time they choose.
+        // The tests run the follow-up, notification retry and reconciliation rounds themselves.
         builder.UseSetting("Payments:FollowUpPollSeconds", "0");
         builder.UseSetting("Notifications:PollSeconds", "0");
+        builder.UseSetting("Reconciliation:PollMinutes", "0");
 
         builder.ConfigureTestServices(services =>
         {

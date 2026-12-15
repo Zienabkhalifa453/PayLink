@@ -17,6 +17,9 @@ internal sealed class ElectroCoAdapter(
 
     public string BillerCode => "electroco";
 
+    public Task<Result<SettlementFile>> GetSettlementAsync(DateOnly date, CancellationToken cancellationToken) =>
+        throw new NotImplementedException(); // RED STUB
+
     private HttpClient Client => clients.CreateClient(BillerHttp.ClientName);
 
     private ElectroCoOptions Options => options.CurrentValue;
