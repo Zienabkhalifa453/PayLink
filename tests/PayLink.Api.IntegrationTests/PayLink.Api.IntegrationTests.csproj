@@ -2,14 +2,21 @@
   <!--
     Two kinds of tests start the real API in memory:
       - smoke and configuration tests, without a database (no Docker needed);
-      - database tests, against a throwaway PostgreSQL 16 container (Testcontainers; Docker must be running).
+      - database tests, against a throwaway MySQL 8.4 container (Testcontainers; Docker must be running),
+        with the mock billers running in memory next to the API.
   -->
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
-    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="Testcontainers.MySql" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\PayLink.Api\PayLink.Api.csproj" />
+    <ProjectReference Include="..\..\mocks\PayLink.MockBillers\PayLink.MockBillers.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The same init script as docker-compose, so the test database has the same privileges. -->
+    <None Include="..\..\docker\mysql\init\*.sh" LinkBase="mysql-init" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

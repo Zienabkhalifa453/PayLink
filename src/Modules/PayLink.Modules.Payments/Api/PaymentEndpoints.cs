@@ -1,0 +1,89 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
+using PayLink.Modules.Payments.Application;
+using PayLink.SharedKernel.Http;
+using PayLink.SharedKernel.Results;
+using PayLink.SharedKernel.Security;
+
+namespace PayLink.Modules.Payments.Api;
+
+/// <summary>REST endpoints of Payment Processing, under /api/payments.</summary>
+internal static class PaymentEndpoints
+{
+    public const string IdempotencyHeader = "Idempotency-Key";
+
+    public static IEndpointRouteBuilder MapPaymentEndpoints(this IEndpointRouteBuilder endpoints, string tag)
+    {
+        var payments = endpoints.MapGroup("/api/payments").WithTags(tag);
+
+        payments.MapPost("/quotes", async (QuoteRequest request, ClaimsPrincipal user, QuoteService quotes, CancellationToken ct) =>
+                {
+                    var result = await quotes.CreateAsync(user.GetUserId(), request, ct);
+                    return result.IsSuccess
+                        ? Results.Created($"/api/payments/quotes/{result.Value.QuoteId}", result.Value)
+                        : result.Error.ToProblem();
+                })
+            .WithSummary("See amount, fee and total before paying (US-3.01). The Quote is valid for quote.ttl_minutes.")
+            .RequireAuthorization(policy => policy.RequireRole(Roles.Customer));
+
+        payments.MapPost(
+                "/",
+                async (PayRequest request, [FromHeader(Name = IdempotencyHeader)] string? key, ClaimsPrincipal user,
+                    PaymentService service, CancellationToken ct) =>
+                    ToResponse(await service.PayAsync(user.GetUserId(), key, request, ct)))
+            .WithSummary("Pay a Quote from your wallet (US-4.01). Needs an Idempotency-Key. "
+                + "200 Completed; 202 being processed (do not pay again); 422 not paid, with the reason.")
+            .RequireAuthorization(policy => policy.RequireRole(Roles.Customer));
+
+        payments.MapGet("/{paymentId:guid}", async (Guid paymentId, ClaimsPrincipal user, PaymentService service, CancellationToken ct) =>
+                {
+                    var result = await service.GetAsync(paymentId, ct);
+                    if (result.IsSuccess && !user.CanSee(result.Value.CustomerId))
+                    {
+                        return Error.Forbidden().ToProblem();
+                    }
+
+                    return result.ToHttp();
+                })
+            .WithSummary("A payment with its status history (FR-20): its customer, support or admin only.")
+            .RequireAuthorization();
+
+        return endpoints;
+    }
+
+    /// <summary>
+    /// The same answer for the first request and every repeat (D-08): 200 when it went through, 202 while
+    /// the result is not known (hard case #2: "being processed"), 422 when it did not go through.
+    /// </summary>
+    private static IResult ToResponse(Result<PaymentView> result)
+    {
+        if (result.IsFailure)
+        {
+            return result.Error.ToProblem();
+        }
+
+        var payment = result.Value;
+        if (payment.Failed)
+        {
+            var code = payment.FailureCode ?? "PAYMENT_FAILED";
+            return Results.Problem(
+                title: code,
+                detail: payment.Message,
+                statusCode: StatusCodes.Status422UnprocessableEntity,
+                extensions: new Dictionary<string, object?>
+                {
+                    ["code"] = code,
+                    ["paymentId"] = payment.PaymentId,
+                    ["reference"] = payment.Reference,
+                    ["paymentStatus"] = payment.Status.ToString(),
+                });
+        }
+
+        return payment.Status == Domain.PaymentStatus.Completed
+            ? Results.Ok(payment)
+            : Results.Accepted($"/api/payments/{payment.PaymentId}", payment);
+    }
+}

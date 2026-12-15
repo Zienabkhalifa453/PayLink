@@ -7,9 +7,9 @@ using PayLink.Modules.Accounts.Domain;
 
 namespace PayLink.Api.IntegrationTests.Accounts;
 
-/// <summary>Epic E1 through the real HTTP API and a real PostgreSQL: user stories US-1.01 to US-1.07.</summary>
-[Collection(PostgresCollection.Name)]
-public sealed class AccountsApiTests(PostgresApiFactory factory)
+/// <summary>Epic E1 through the real HTTP API and a real MySQL: user stories US-1.01 to US-1.07.</summary>
+[Collection(MySqlCollection.Name)]
+public sealed class AccountsApiTests(MySqlApiFactory factory)
 {
     // --- US-1.01 Customer registers ---------------------------------------------
 
@@ -142,6 +142,18 @@ public sealed class AccountsApiTests(PostgresApiFactory factory)
     }
 
     [Fact]
+    public async Task Idempotency_keys_that_differ_only_in_case_are_different_keys()
+    {
+        // MySQL compares text case-insensitively by default; the key column uses a binary collation.
+        var (_, client) = await factory.NewCustomerAsync();
+
+        await (await client.CardTopUpAsync(100m, key: "order-abc")).ShouldBeAsync(HttpStatusCode.OK);
+        await (await client.CardTopUpAsync(200m, key: "ORDER-ABC")).ShouldBeAsync(HttpStatusCode.OK);
+
+        Assert.Equal(300m, (await client.BalanceAsync()).Available);
+    }
+
+    [Fact]
     public async Task Top_up_without_a_key_is_refused()
     {
         var (_, client) = await factory.NewCustomerAsync();
@@ -271,6 +283,26 @@ public sealed class AccountsApiTests(PostgresApiFactory factory)
             .ShouldBeAsync(HttpStatusCode.OK);
 
         await (await client.CardTopUpAsync(100m)).ShouldBeAsync(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task A_customer_has_at_most_one_active_block_but_can_be_blocked_again_after_unblocking()
+    {
+        var (sara, _) = await factory.NewCustomerAsync();
+        var support = await factory.LoginAsSupportAsync();
+        var block = new Uri($"/api/accounts/{sara.Id}/block", UriKind.Relative);
+        var unblock = new Uri($"/api/accounts/{sara.Id}/unblock", UriKind.Relative);
+
+        // Two staff members block at the same moment: the unique index lets exactly one through.
+        var racing = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => support.PostAsJsonAsync(block, new { reason = "Fraud report" })));
+        Assert.Single(racing, r => r.StatusCode == HttpStatusCode.OK);
+        await racing.Single(r => r.StatusCode != HttpStatusCode.OK).ShouldFailWithAsync(HttpStatusCode.Conflict, "ALREADY_BLOCKED");
+
+        // Lifted blocks stay in the table as history and do not stop a new block.
+        await (await support.PostAsJsonAsync(unblock, new { reason = "Verified" })).ShouldBeAsync(HttpStatusCode.OK);
+        await (await support.PostAsJsonAsync(block, new { reason = "Second report" })).ShouldBeAsync(HttpStatusCode.OK);
+        await (await support.PostAsJsonAsync(unblock, new { reason = "Verified again" })).ShouldBeAsync(HttpStatusCode.OK);
+        await (await support.PostAsJsonAsync(block, new { reason = "Third report" })).ShouldBeAsync(HttpStatusCode.OK);
     }
 
     [Fact]

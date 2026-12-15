@@ -5,7 +5,7 @@
     Business logic does NOT live here.
   -->
   <ItemGroup>
-    <PackageReference Include="Npgsql" />
+    <PackageReference Include="MySqlConnector" />
     <PackageReference Include="Swashbuckle.AspNetCore" />
     <!-- Only for the "dotnet ef" tool (adding migrations); not shipped. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">

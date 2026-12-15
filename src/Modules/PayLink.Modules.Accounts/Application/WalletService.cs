@@ -239,7 +239,7 @@ public sealed class WalletService(AccountsDbContext db, IOptionsSnapshot<Account
             await db.IdempotencyRecords.Where(r => r.ActorId == actorId && r.Key == key).ExecuteDeleteAsync(ct);
         }
 
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await using var transaction = await Ledger.BeginAsync(db, ct);
         var record = IdempotencyRecord.Start(actorId, key, requestHash, now);
         db.IdempotencyRecords.Add(record);
         try

@@ -27,7 +27,7 @@ internal sealed class WalletLedger(AccountsDbContext db, TimeProvider clock) : I
             return Result.Failure(AccountErrors.WalletNotFound);
         }
 
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await Ledger.BeginAsync(db, cancellationToken);
         await Ledger.LockAsync(db, wallet.Id, cancellationToken);
 
         var existing = await db.Holds.AsNoTracking().FirstOrDefaultAsync(h => h.PaymentId == hold.PaymentId, cancellationToken);
@@ -55,7 +55,7 @@ internal sealed class WalletLedger(AccountsDbContext db, TimeProvider clock) : I
 
     public async Task<Result> ReleaseAsync(Guid paymentId, CancellationToken cancellationToken = default)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await Ledger.BeginAsync(db, cancellationToken);
         var hold = await LockedHoldAsync(paymentId, cancellationToken);
         if (hold is null)
         {
@@ -86,7 +86,7 @@ internal sealed class WalletLedger(AccountsDbContext db, TimeProvider clock) : I
             return Result.Failure(Error.Validation("The commission must be between 0 and the fee."));
         }
 
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await Ledger.BeginAsync(db, cancellationToken);
         var hold = await LockedHoldAsync(capture.PaymentId, cancellationToken);
         if (hold is null)
         {

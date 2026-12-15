@@ -1,7 +1,7 @@
 # PayLink
 
 Bill-payment and wallet backend: customers pay electricity, water, mobile and internet bills from a digital wallet.
-Built with **.NET 8**, **PostgreSQL 16**, **Docker Compose** and **GitHub Actions**.
+Built with **.NET 8**, **MySQL 8.4**, **Docker Compose** and **GitHub Actions**.
 
 <!-- Replace OWNER/REPO with your GitHub repository path. -->
 [![CI](https://github.com/OWNER/REPO/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/ci.yml)
@@ -30,7 +30,9 @@ No `.env` file is needed. To change ports or passwords, copy `.env.example` to `
 
 ## Develop without Docker
 
-Requires the .NET 8 SDK (or newer) and a PostgreSQL instance (or run only the database: `docker compose up db`).
+Requires the .NET 8 SDK (or newer) and a MySQL 8.4 database. The easiest is to run only the database in Docker:
+`docker compose up -d db` (MySQL on `localhost:3307`, database and user `paylink`, password `paylink_dev`: local development only).
+Port 3307 keeps it clear of a MySQL already installed on 3306. Database tests start their own MySQL with Testcontainers, so Docker must be running.
 
 ```bash
 dotnet build PayLink.sln                                   # build (warnings are errors)
@@ -67,5 +69,5 @@ and talk to each other only through public interfaces. Architecture tests fail t
 - [DevOps foundation: layout, pipeline, branch rules, team workflow](docs/devops/README.md)
 - Requirements: `docs/requirements.md`
 - Design diagrams: `docs/design/`
-- Architecture decisions: `docs/adr/`
+- Architecture decisions: `docs/adr/` (e.g. [ADR-003: MySQL instead of PostgreSQL](docs/adr/ADR-003-mysql-database.md))
 - AI prompt log: `docs/prompt-log.md`

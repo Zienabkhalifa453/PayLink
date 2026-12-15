@@ -34,7 +34,7 @@ public static class TestApi
     }
 
     /// <summary>A client logged in as this user.</summary>
-    public static async Task<HttpClient> LoginAsync(this PostgresApiFactory factory, string phone, string password = Password)
+    public static async Task<HttpClient> LoginAsync(this MySqlApiFactory factory, string phone, string password = Password)
     {
         ArgumentNullException.ThrowIfNull(factory);
         var client = factory.CreateClient();
@@ -45,12 +45,12 @@ public static class TestApi
         return client;
     }
 
-    public static Task<HttpClient> LoginAsAdminAsync(this PostgresApiFactory factory) => factory.LoginAsync(AdminPhone, AdminPassword);
+    public static Task<HttpClient> LoginAsAdminAsync(this MySqlApiFactory factory) => factory.LoginAsync(AdminPhone, AdminPassword);
 
-    public static Task<HttpClient> LoginAsSupportAsync(this PostgresApiFactory factory) => factory.LoginAsync(SupportPhone, SupportPassword);
+    public static Task<HttpClient> LoginAsSupportAsync(this MySqlApiFactory factory) => factory.LoginAsync(SupportPhone, SupportPassword);
 
     /// <summary>Registers a new customer and returns a client logged in as them.</summary>
-    public static async Task<(UserProfile Customer, HttpClient Client)> NewCustomerAsync(this PostgresApiFactory factory, string name = "Sara")
+    public static async Task<(UserProfile Customer, HttpClient Client)> NewCustomerAsync(this MySqlApiFactory factory, string name = "Sara")
     {
         ArgumentNullException.ThrowIfNull(factory);
         var customer = await factory.CreateClient().RegisterCustomerAsync(name: name);
@@ -58,7 +58,7 @@ public static class TestApi
     }
 
     /// <summary>An admin opens an agent account; returns a client logged in as the agent.</summary>
-    public static async Task<(UserProfile Agent, HttpClient Client)> NewAgentAsync(this PostgresApiFactory factory)
+    public static async Task<(UserProfile Agent, HttpClient Client)> NewAgentAsync(this MySqlApiFactory factory)
     {
         ArgumentNullException.ThrowIfNull(factory);
         var admin = await factory.LoginAsAdminAsync();

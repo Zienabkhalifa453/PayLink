@@ -1,16 +1,25 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using PayLink.Modules.Accounts.Domain;
+using Pomelo.EntityFrameworkCore.MySql.Infrastructure;
 
 namespace PayLink.Modules.Accounts.Infrastructure;
 
 /// <summary>
-/// The Accounts module's tables, all in the "accounts" schema. Other modules have their own
-/// schema and DbContext and never read these tables: they go through PayLink.Contracts.
+/// The Accounts module's tables. MySQL has no schemas inside a database, so the module's
+/// "accounts" schema becomes a table prefix: accounts_users, accounts_wallets, ...
+/// Other modules have their own prefix and DbContext and never read these tables:
+/// they go through PayLink.Contracts.
 /// </summary>
 public sealed class AccountsDbContext(DbContextOptions<AccountsDbContext> options) : DbContext(options)
 {
     public const string Schema = "accounts";
+
+    /// <summary>The MySQL version in docker-compose; fixed, so building the model never needs a connection.</summary>
+    public static readonly MySqlServerVersion ServerVersion = new(new Version(8, 4, 0));
+
+    /// <summary>Case- and accent-sensitive text, for keys the client chooses ("abc" and "ABC" are different keys).</summary>
+    private const string ExactCollation = "utf8mb4_0900_bin";
 
     public DbSet<User> Users => Set<User>();
 
@@ -28,10 +37,12 @@ public sealed class AccountsDbContext(DbContextOptions<AccountsDbContext> option
 
     public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
 
-    /// <summary>PostgreSQL, snake_case names, and this module's own migrations history table.</summary>
+    /// <summary>MySQL, snake_case names, the "accounts_" table prefix, and this module's own migrations history table.</summary>
     public static DbContextOptionsBuilder Configure(DbContextOptionsBuilder options, string connectionString) =>
         options
-            .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", Schema))
+            .UseMySql(connectionString, ServerVersion, mysql => mysql
+                .SchemaBehavior(MySqlSchemaBehavior.Translate, (schema, table) => $"{schema}_{table}")
+                .MigrationsHistoryTable($"{Schema}_ef_migrations_history"))
             .UseSnakeCaseNamingConvention();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -103,7 +114,11 @@ public sealed class AccountsDbContext(DbContextOptions<AccountsDbContext> option
             block.Ignore(b => b.IsActive);
 
             // At most one active manual block per user, even under concurrent requests.
-            block.HasIndex(b => b.UserId).IsUnique().HasFilter("lifted_at IS NULL");
+            // MySQL has no partial index, so a generated column holds user_id only while the block
+            // is active (NULL once lifted). A unique index allows many NULLs but one active block per user.
+            block.Property<Guid?>("ActiveUserId")
+                .HasComputedColumnSql("(case when lifted_at is null then user_id end)", stored: true);
+            block.HasIndex("ActiveUserId").IsUnique();
             block.HasOne<User>().WithMany().HasForeignKey(b => b.UserId).OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -118,7 +133,7 @@ public sealed class AccountsDbContext(DbContextOptions<AccountsDbContext> option
         modelBuilder.Entity<IdempotencyRecord>(record =>
         {
             record.HasKey(r => new { r.ActorId, r.Key });
-            record.Property(r => r.Key).HasMaxLength(100);
+            record.Property(r => r.Key).HasMaxLength(100).UseCollation(ExactCollation);
             record.Property(r => r.RequestHash).HasMaxLength(64);
         });
     }
@@ -130,7 +145,7 @@ internal sealed class AccountsDbContextDesignTimeFactory : IDesignTimeDbContextF
     public AccountsDbContext CreateDbContext(string[] args)
     {
         var options = new DbContextOptionsBuilder<AccountsDbContext>();
-        AccountsDbContext.Configure(options, "Host=localhost;Database=paylink");
+        AccountsDbContext.Configure(options, "Server=localhost;Database=paylink");
         return new AccountsDbContext(options.Options);
     }
 }

@@ -1,6 +1,10 @@
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using PayLink.Contracts.Billers;
+using PayLink.Modules.Payments.Api;
+using PayLink.Modules.Payments.Application;
+using PayLink.Modules.Payments.Infrastructure;
 using PayLink.SharedKernel.Modules;
 
 namespace PayLink.Modules.Payments;
@@ -17,13 +21,26 @@ public sealed class PaymentsModule : IModule
 
     public IServiceCollection AddModule(IServiceCollection services, IConfiguration configuration)
     {
-        // Phase 2: register this module's services here.
+        services.AddOptions<PaymentsOptions>().Bind(configuration.GetSection(PaymentsOptions.SectionName));
+
+        // The connection string is read when the first DbContext is created, so tests can replace it.
+        services.AddDbContext<PaymentsDbContext>((provider, options) => PaymentsDbContext.Configure(
+            options,
+            provider.GetRequiredService<IConfiguration>().GetConnectionString("PayLink")
+                ?? throw new InvalidOperationException("ConnectionStrings:PayLink is not set.")));
+
+        services.AddScoped<QuoteService>();
+        services.AddScoped<PaymentService>();
+        services.AddScoped<BillerResultHandler>();
+        services.AddScoped<PaymentFollowUpService>();
+
+        // What other modules may use, through PayLink.Contracts: Biller Integration hands callbacks here.
+        services.AddScoped<IBillerResultSink>(provider => provider.GetRequiredService<BillerResultHandler>());
+
+        services.AddHostedService<PaymentsDatabaseInitializer>();
+        services.AddHostedService<PaymentFollowUpWorker>();
         return services;
     }
 
-    public IEndpointRouteBuilder MapEndpoints(IEndpointRouteBuilder endpoints)
-    {
-        // Phase 2: map endpoints under /api/payments, tagged "Payment Processing" for OpenAPI.
-        return endpoints;
-    }
+    public IEndpointRouteBuilder MapEndpoints(IEndpointRouteBuilder endpoints) => endpoints.MapPaymentEndpoints(DisplayName);
 }

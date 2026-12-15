@@ -6,7 +6,7 @@ namespace PayLink.Api.IntegrationTests;
 
 /// <summary>
 /// Starts the real API in memory (no Docker, no database) and checks it boots
-/// and exposes its operational endpoints. Database-backed tests use <see cref="PostgresApiFactory"/>.
+/// and exposes its operational endpoints. Database-backed tests use <see cref="MySqlApiFactory"/>.
 /// </summary>
 public sealed class ApiSmokeTests(ApiWithoutDatabaseFactory factory)
     : IClassFixture<ApiWithoutDatabaseFactory>

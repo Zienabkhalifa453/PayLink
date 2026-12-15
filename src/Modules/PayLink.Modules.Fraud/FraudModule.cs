@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using PayLink.Contracts.Fraud;
+using PayLink.Modules.Fraud.Application;
 using PayLink.Modules.Fraud.Domain;
 using PayLink.SharedKernel.Modules;
 
@@ -24,6 +26,9 @@ public sealed class FraudModule : IModule
         // Scoped + IOptionsSnapshot: each request reads the current limits, so an edited
         // appsettings.json applies to the next payment without a redeploy (FR-24).
         services.AddScoped(provider => new FraudPolicy(provider.GetRequiredService<IOptionsSnapshot<FraudOptions>>().Value));
+        services.AddScoped<IFraudCheck>(provider => new FraudCheck(
+            provider.GetRequiredService<FraudPolicy>(),
+            provider.GetRequiredService<IOptionsSnapshot<FraudOptions>>().Value));
         return services;
     }
 

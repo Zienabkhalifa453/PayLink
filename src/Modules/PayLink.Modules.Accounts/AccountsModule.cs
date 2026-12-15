@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using PayLink.Contracts.Accounts;
+using PayLink.Contracts.Audit;
 using PayLink.Modules.Accounts.Api;
 using PayLink.Modules.Accounts.Application;
 using PayLink.Modules.Accounts.Infrastructure;
@@ -36,6 +37,7 @@ public sealed class AccountsModule : IModule
         // What other modules may use, through PayLink.Contracts.
         services.AddScoped<IAccountDirectory, AccountDirectory>();
         services.AddScoped<IWalletLedger, WalletLedger>();
+        services.AddScoped<IAuditTrail, AuditTrail>();
 
         services.AddHostedService<AccountsDatabaseInitializer>();
         return services;

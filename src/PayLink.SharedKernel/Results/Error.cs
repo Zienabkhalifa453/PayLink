@@ -23,6 +23,9 @@ public sealed record Error(string Code, string Message, ErrorKind Kind = ErrorKi
         new("FORBIDDEN", message, ErrorKind.Forbidden);
 
     public static Error Unauthorized(string code, string message) => new(code, message, ErrorKind.Unauthorized);
+
+    /// <summary>Something PayLink depends on did not answer, e.g. BILLER_UNAVAILABLE (503).</summary>
+    public static Error Unavailable(string code, string message) => new(code, message, ErrorKind.Unavailable);
 }
 
 /// <summary>The family of an <see cref="Error"/>; the API maps each to one HTTP status.</summary>
@@ -45,4 +48,7 @@ public enum ErrorKind
 
     /// <summary>401.</summary>
     Unauthorized,
+
+    /// <summary>A system PayLink depends on did not answer in time (503).</summary>
+    Unavailable,
 }

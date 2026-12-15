@@ -20,6 +20,9 @@ public sealed class DailyLimitOptions
     public decimal Basic { get; set; }
 
     public decimal Verified { get; set; }
+
+    /// <summary>Whose calendar day the limit counts (D-01, key limits.daily.timezone).</summary>
+    public string TimeZone { get; set; } = "Africa/Cairo";
 }
 
 /// <summary>Smallest and largest single bill amount, without the fee (D-02).</summary>

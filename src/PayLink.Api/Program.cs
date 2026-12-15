@@ -39,7 +39,7 @@ builder.Services.AddProblemDetails();
 
 builder.Services
     .AddHealthChecks()
-    .AddCheck<PostgresHealthCheck>("postgres", tags: ["ready"]);
+    .AddCheck<MySqlHealthCheck>("mysql", tags: ["ready"]);
 
 // One clock for the whole app; tests replace it with a fake to control time
 // (daily limits, quote expiry, velocity windows, retry delays).

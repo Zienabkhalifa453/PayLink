@@ -1,7 +1,7 @@
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
+using MySqlConnector;
 using PayLink.Api.IntegrationTests.Infrastructure;
 using PayLink.Contracts.Accounts;
 using PayLink.Modules.Accounts.Infrastructure;
@@ -10,10 +10,10 @@ namespace PayLink.Api.IntegrationTests.Accounts;
 
 /// <summary>
 /// The wallet side of a payment through <see cref="IWalletLedger"/> (what the Payments module will call),
-/// against a real PostgreSQL: hard case #4, safe retries, and the append-only ledger and audit trail.
+/// against a real MySQL: hard case #4, safe retries, and the append-only ledger and audit trail.
 /// </summary>
-[Collection(PostgresCollection.Name)]
-public sealed class WalletLedgerTests(PostgresApiFactory factory)
+[Collection(MySqlCollection.Name)]
+public sealed class WalletLedgerTests(MySqlApiFactory factory)
 {
     [Fact]
     public async Task Concurrent_payments_never_overdraw_the_wallet()
@@ -90,13 +90,24 @@ public sealed class WalletLedgerTests(PostgresApiFactory factory)
         var (_, client) = await factory.NewCustomerAsync();
         await (await client.CardTopUpAsync(100m)).ShouldBeAsync(HttpStatusCode.OK);
 
-        var update = await Assert.ThrowsAsync<PostgresException>(
-            () => ExecuteSqlAsync("UPDATE accounts.ledger_entries SET amount = amount * 10"));
-        var delete = await Assert.ThrowsAsync<PostgresException>(
-            () => ExecuteSqlAsync("DELETE FROM accounts.ledger_entries"));
+        var update = await Assert.ThrowsAsync<MySqlException>(
+            () => ExecuteSqlAsync("UPDATE accounts_ledger_entries SET amount = amount * 10"));
+        var delete = await Assert.ThrowsAsync<MySqlException>(
+            () => ExecuteSqlAsync("DELETE FROM accounts_ledger_entries"));
 
-        Assert.StartsWith("LEDGER_IMMUTABLE", update.MessageText, StringComparison.Ordinal);
-        Assert.StartsWith("LEDGER_IMMUTABLE", delete.MessageText, StringComparison.Ordinal);
+        Assert.StartsWith("LEDGER_IMMUTABLE", update.Message, StringComparison.Ordinal);
+        Assert.StartsWith("LEDGER_IMMUTABLE", delete.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("accounts_ledger_entries")]
+    [InlineData("accounts_audit_records")]
+    public async Task The_app_user_cannot_empty_the_ledger_or_the_audit_trail(string table)
+    {
+        // MySQL fires no trigger on TRUNCATE; the app user has no DROP privilege, which TRUNCATE needs.
+        var truncate = await Assert.ThrowsAsync<MySqlException>(() => ExecuteSqlAsync($"TRUNCATE TABLE {table}"));
+
+        Assert.Equal(MySqlErrorCode.TableAccessDenied, truncate.ErrorCode);
     }
 
     [Fact]
@@ -108,9 +119,12 @@ public sealed class WalletLedgerTests(PostgresApiFactory factory)
             new Uri($"/api/accounts/{sara.Id}/block", UriKind.Relative),
             System.Net.Http.Json.JsonContent.Create(new { reason = "test" }))).ShouldBeAsync(HttpStatusCode.OK);
 
-        var delete = await Assert.ThrowsAsync<PostgresException>(() => ExecuteSqlAsync("DELETE FROM accounts.audit_records"));
+        var update = await Assert.ThrowsAsync<MySqlException>(
+            () => ExecuteSqlAsync("UPDATE accounts_audit_records SET reason = 'rewritten'"));
+        var delete = await Assert.ThrowsAsync<MySqlException>(() => ExecuteSqlAsync("DELETE FROM accounts_audit_records"));
 
-        Assert.StartsWith("AUDIT_IMMUTABLE", delete.MessageText, StringComparison.Ordinal);
+        Assert.StartsWith("AUDIT_IMMUTABLE", update.Message, StringComparison.Ordinal);
+        Assert.StartsWith("AUDIT_IMMUTABLE", delete.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -134,9 +148,9 @@ public sealed class WalletLedgerTests(PostgresApiFactory factory)
 
     private async Task ExecuteSqlAsync(string sql)
     {
-        await using var connection = new NpgsqlConnection(factory.ConnectionString);
+        await using var connection = new MySqlConnection(factory.ConnectionString);
         await connection.OpenAsync();
-        await using var command = new NpgsqlCommand(sql, connection);
+        await using var command = new MySqlCommand(sql, connection);
         await command.ExecuteNonQueryAsync();
     }
 }

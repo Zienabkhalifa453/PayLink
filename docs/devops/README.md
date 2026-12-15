@@ -36,14 +36,14 @@ paylink/
 ```mermaid
 flowchart LR
     client([Client / Swagger UI]) -->|":5080"| api[api<br/>PayLink.Api]
-    api -->|SQL| db[(db<br/>PostgreSQL 16)]
+    api -->|SQL| db[(db<br/>MySQL 8.4)]
     api -->|HTTP| mocks[mock-billers<br/>ElectroCo / AquaCo / TopUpNet / NetCo]
     client -.->|":5090"| mocks
 ```
 
 | Service | Image | Host port | Health |
 |---|---|---|---|
-| `db` | `postgres:16-alpine` | 5432 | `pg_isready` |
+| `db` | `mysql:8.4` | 3307 (3306 inside the network) | `SELECT 1` over TCP as the app user |
 | `mock-billers` | `paylink/mock-billers` | 5090 | `GET /health/live` |
 | `api` | `paylink/api` | 5080 | `GET /health/live` (process), `GET /health/ready` (database) |
 
