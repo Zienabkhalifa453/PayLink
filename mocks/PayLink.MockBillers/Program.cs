@@ -28,11 +28,12 @@ public sealed class MockBillersApp
         app.MapGet("/", () => Results.Ok(new
         {
             service = "PayLink Mock Billers",
-            billers = new object[] { ElectroCoApi.Description, AquaCoApi.Description, TopUpNetApi.Description },
+            billers = new object[] { ElectroCoApi.Description, ElectroCoV2Api.Description, AquaCoApi.Description, TopUpNetApi.Description },
             notifications = NotificationProvidersApi.Description,
         }));
 
         app.MapElectroCo();
+        app.MapElectroCoV2();
         app.MapAquaCo();
         app.MapTopUpNet();
         app.MapNotificationProviders();

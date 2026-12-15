@@ -16,4 +16,7 @@ public sealed class MockOptions
 
     /// <summary>Shared secret that signs TopUpNet callbacks (D-23). PayLink has the same value.</summary>
     public string TopUpNetCallbackSecret { get; set; } = "local-topupnet-callback-secret";
+
+    /// <summary>The key ElectroCo API v2 checks request signatures with (US-5.05). PayLink has the same value.</summary>
+    public string ElectroCoSigningKey { get; set; } = "local-electroco-signing-key";
 }

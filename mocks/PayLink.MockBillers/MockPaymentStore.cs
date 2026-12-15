@@ -9,6 +9,12 @@ public sealed record MockPayment(string Reference, string Account, decimal Amoun
     public DateTimeOffset RecordedAt { get; init; } = DateTimeOffset.UtcNow;
 
     public DateOnly Day => DateOnly.FromDateTime(RecordedAt.UtcDateTime);
+
+    /// <summary>The API version the payment came in on: v1, or v2 (ElectroCo, US-5.05).</summary>
+    public string ApiVersion { get; init; } = "v1";
+
+    /// <summary>The amount exactly as the request carried it: pounds in v1, piasters in ElectroCo v2. Null when not recorded.</summary>
+    public decimal? ReceivedAmount { get; init; }
 }
 
 /// <summary>

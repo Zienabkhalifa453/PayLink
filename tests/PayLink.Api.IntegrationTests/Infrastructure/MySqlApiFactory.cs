@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using PayLink.MockBillers;
 using PayLink.Modules.BillerIntegration.Adapters;
 using Testcontainers.MySql;
@@ -24,6 +25,9 @@ public sealed class MySqlApiFactory : WebApplicationFactory<Program>, IAsyncLife
 
     public const string CallbackSecret = "integration-test-callback-secret";
 
+    /// <summary>The key ElectroCo API v2 checks signatures with (US-5.05); the API and the mock both have it.</summary>
+    public const string ElectroCoSigningKey = "integration-test-electroco-signing-key";
+
     /// <summary>The live timeout in the tests: 2 s instead of 10 s, so hard case #2 takes seconds.</summary>
     public const int LiveTimeoutSeconds = 2;
 
@@ -41,6 +45,8 @@ public sealed class MySqlApiFactory : WebApplicationFactory<Program>, IAsyncLife
 
     private readonly MockBillersFactory _billers;
 
+    private readonly RuntimeSettings _settings = new();
+
     public MySqlApiFactory()
     {
         _billers = new MockBillersFactory(this);
@@ -48,6 +54,15 @@ public sealed class MySqlApiFactory : WebApplicationFactory<Program>, IAsyncLife
 
     /// <summary>Connects as the app user, like the API.</summary>
     public string ConnectionString => _mysql.GetConnectionString();
+
+    /// <summary>The API's warnings and errors.</summary>
+    public LogCapture Logs { get; } = new();
+
+    /// <summary>What the mock billers recorded: the payments exactly as they received them.</summary>
+    public MockPaymentStore MockPayments => _billers.Services.GetRequiredService<MockPaymentStore>();
+
+    /// <summary>Changes API settings while it runs (an operator editing configuration); dispose to put them back.</summary>
+    public IDisposable UseSettings(IReadOnlyDictionary<string, string?> values) => _settings.Use(values);
 
     public async Task InitializeAsync()
     {
@@ -61,6 +76,7 @@ public sealed class MySqlApiFactory : WebApplicationFactory<Program>, IAsyncLife
     {
         await DisposeAsync();
         await _billers.DisposeAsync();
+        Logs.Dispose();
         await _mysql.DisposeAsync();
     }
 
@@ -74,11 +90,15 @@ public sealed class MySqlApiFactory : WebApplicationFactory<Program>, IAsyncLife
         builder.UseSetting("Billers:LateAnswerWaitSeconds", "10");
         builder.UseSetting("Billers:TopUpNet:CallbackUrl", CallbackUrl);
         builder.UseSetting("Billers:TopUpNet:CallbackSecret", CallbackSecret);
+        builder.UseSetting("Billers:ElectroCo:SigningKey", ElectroCoSigningKey);
 
         // The tests run the follow-up, notification retry and reconciliation rounds themselves.
         builder.UseSetting("Payments:FollowUpPollSeconds", "0");
         builder.UseSetting("Notifications:PollSeconds", "0");
         builder.UseSetting("Reconciliation:PollMinutes", "0");
+
+        builder.ConfigureAppConfiguration((_, config) => config.Add(_settings));
+        builder.ConfigureLogging(logging => logging.AddProvider(Logs));
 
         builder.ConfigureTestServices(services =>
         {
@@ -103,6 +123,7 @@ public sealed class MySqlApiFactory : WebApplicationFactory<Program>, IAsyncLife
             builder.UseSetting("Mock:AquaCoDelayMilliseconds", "300");
             builder.UseSetting("Mock:TopUpNetCallbackDelayMilliseconds", "200");
             builder.UseSetting("Mock:TopUpNetCallbackSecret", CallbackSecret);
+            builder.UseSetting("Mock:ElectroCoSigningKey", ElectroCoSigningKey);
             builder.ConfigureTestServices(services => services
                 .AddHttpClient(TopUpNetApi.CallbackClient)
                 .ConfigurePrimaryHttpMessageHandler(() => api.Server.CreateHandler()));
