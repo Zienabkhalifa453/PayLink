@@ -22,4 +22,13 @@ public sealed class PaymentsOptions
 
     /// <summary>How often the follow-up worker looks for due re-queries and overdue answers. 0 turns it off (tests run it by hand).</summary>
     public int FollowUpPollSeconds { get; set; } = 15;
+
+    /// <summary>ADR-004: how often the outbox relay looks for unsent events when nothing woke it. 0 turns it off.</summary>
+    public int OutboxPollMilliseconds { get; set; } = 1000;
+
+    /// <summary>ADR-004: rows sent per relay round.</summary>
+    public int OutboxBatchSize { get; set; } = 50;
+
+    /// <summary>ADR-004: after this many failed attempts an outbox row is parked for support.</summary>
+    public int OutboxMaxAttempts { get; set; } = 10;
 }

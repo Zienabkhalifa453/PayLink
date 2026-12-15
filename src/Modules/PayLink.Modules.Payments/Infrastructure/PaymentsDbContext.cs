@@ -132,6 +132,19 @@ public sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> option
             payer.HasKey(p => p.CustomerId);
             payer.Property(p => p.CustomerId).ValueGeneratedNever();
         });
+
+        // ADR-004. The one table whose id the database gives (auto-increment): it is the sending order.
+        modelBuilder.Entity<OutboxMessage>(outbox =>
+        {
+            outbox.ToTable("outbox_messages");
+            outbox.Property(m => m.Id).ValueGeneratedOnAdd();
+            outbox.Property(m => m.Type).HasMaxLength(300);
+            outbox.Property(m => m.LastError).HasMaxLength(OutboxMessage.MaxErrorLength);
+            outbox.HasIndex(m => m.EventId).IsUnique();
+
+            // The relay's question: "which rows are not sent yet, oldest first?"
+            outbox.HasIndex(m => new { m.PublishedAt, m.Id });
+        });
     }
 }
 

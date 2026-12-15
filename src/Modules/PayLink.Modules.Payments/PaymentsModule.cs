@@ -34,6 +34,8 @@ public sealed class PaymentsModule : IModule
         services.AddScoped<PaymentService>();
         services.AddScoped<BillerResultHandler>();
         services.AddScoped<PaymentFollowUpService>();
+        services.AddSingleton<OutboxSignal>();
+        services.AddScoped<OutboxSender>();
         services.AddScoped<IPaymentRecords, PaymentRecords>();
 
         // What other modules may use, through PayLink.Contracts: Biller Integration hands callbacks here.
@@ -41,6 +43,7 @@ public sealed class PaymentsModule : IModule
 
         services.AddHostedService<PaymentsDatabaseInitializer>();
         services.AddHostedService<PaymentFollowUpWorker>();
+        services.AddHostedService<OutboxRelay>();
         return services;
     }
 

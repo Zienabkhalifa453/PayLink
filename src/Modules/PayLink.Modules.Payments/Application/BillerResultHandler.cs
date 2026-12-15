@@ -22,7 +22,7 @@ public sealed partial class BillerResultHandler(
     PaymentsDbContext db,
     IWalletLedger wallets,
     IFeeCalculator fees,
-    IEventBus events,
+    OutboxSignal outbox,
     IOptionsSnapshot<PaymentsOptions> options,
     TimeProvider clock,
     ILogger<BillerResultHandler> logger) : IBillerResultSink
@@ -59,16 +59,23 @@ public sealed partial class BillerResultHandler(
             };
 
             db.BillerAnswers.Add(BillerAnswerRecord.Of(payment.Id, answer, source, effect, now));
+
+            // ADR-004: the event is saved in the same transaction as the new state, so both are kept or neither.
+            if (outcome is not null)
+            {
+                db.OutboxMessages.Add(OutboxMessage.From(outcome, now));
+            }
+
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
 
         Log(payment, answer, source, effect);
 
-        // Only after the commit: listeners (SMS, push) must never hear about a change that was rolled back.
+        // The relay sends it; waking it now saves waiting for its next poll.
         if (outcome is not null)
         {
-            await events.PublishAsync(outcome, CancellationToken.None);
+            outbox.Notify();
         }
 
         return effect;
