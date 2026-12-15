@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router';
 import { ArrowLeft, RefreshCw, SearchX } from 'lucide-react';
 import { PaymentTimeline, StatusBadge, statusMeta } from '../components/payment-bits';
+import { PaymentMessages } from '../components/PaymentMessages';
 import { Alert, Badge, Button, Card, CardHeader, CopyText, DetailRow, EmptyState, Skeleton } from '../components/ui';
 import { ApiError } from '../lib/api';
 import { formatDateTime, formatDuration, formatMoney } from '../lib/format';
@@ -121,12 +122,15 @@ export function PaymentPage() {
           {!live && <p className="px-5 py-4 text-sm text-zinc-500 dark:text-zinc-400">{p.message}</p>}
         </Card>
 
-        <Card className="h-fit">
-          <CardHeader title="Status history" description="Every change is kept (FR-20)." />
-          <div className="p-5">
-            <PaymentTimeline history={p.history} live={live} />
-          </div>
-        </Card>
+        <div className="space-y-6">
+          <Card className="h-fit">
+            <CardHeader title="Status history" description="Every change is kept (FR-20)." />
+            <div className="p-5">
+              <PaymentTimeline history={p.history} live={live} />
+            </div>
+          </Card>
+          <PaymentMessages paymentId={p.paymentId} final={!live} />
+        </div>
       </div>
     </>
   );

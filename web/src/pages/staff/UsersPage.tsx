@@ -140,6 +140,7 @@ function Account({ user }: { user: UserProfile }) {
                 <Badge tone={user.verificationLevel === 'Verified' ? 'success' : 'neutral'}>{user.verificationLevel}</Badge>
               )}
               {user.blocked ? <Badge tone="danger">Blocked</Badge> : <Badge tone="success">Active</Badge>}
+              {user.role === 'CUSTOMER' && <VelocityBadge customerId={user.id} />}
             </div>
           </div>
           <dl className="divide-y divide-zinc-100 border-t border-zinc-100 px-5 dark:divide-zinc-800 dark:border-zinc-800">
@@ -273,4 +274,15 @@ function AdjustDialog({
       <Alert tone="neutral">Corrections never edit old entries: the ledger is append-only.</Alert>
     </ReasonDialog>
   );
+}
+
+/** US-6.02: the automatic VELOCITY block is separate from support's MANUAL block, and lifting one keeps the other. */
+function VelocityBadge({ customerId }: { customerId: string }) {
+  const block = useQuery({
+    queryKey: ['velocity-block', customerId],
+    queryFn: () => api.velocityBlock(customerId),
+    refetchInterval: 15_000,
+  });
+  if (!block.data?.blocked || !block.data.blockedUntil) return null;
+  return <Badge tone="warning">Velocity block until {formatDateTime(block.data.blockedUntil)}</Badge>;
 }

@@ -6,6 +6,10 @@ import type {
   BillerCategory,
   BillerView,
   HealthReport,
+  NotificationView,
+  ReconciliationRunSummary,
+  ReconciliationRunView,
+  VelocityBlockView,
   LedgerLine,
   LoginResponse,
   PaymentView,
@@ -223,6 +227,22 @@ export const api = {
   },
 
   payment: (paymentId: string) => request<PaymentView>('GET', `/api/payments/${paymentId}`),
+
+  // --- Fraud, notifications, reconciliation (steps 8-10) ----------------------
+  velocityBlock: (customerId: string) =>
+    request<VelocityBlockView>('GET', `/api/fraud/customers/${customerId}/velocity-block`),
+
+  notifications: (paymentId: string) =>
+    request<NotificationView[]>('GET', `/api/notifications?paymentId=${encodeURIComponent(paymentId)}`),
+
+  myNotifications: () => request<NotificationView[]>('GET', '/api/notifications/me'),
+
+  reconcile: (billerCode: string, date: string) =>
+    request<ReconciliationRunView>('POST', '/api/reconciliation/runs', { body: { billerCode, date } }),
+
+  reconciliationRuns: () => request<ReconciliationRunSummary[]>('GET', '/api/reconciliation/runs'),
+
+  reconciliationRun: (runId: string) => request<ReconciliationRunView>('GET', `/api/reconciliation/runs/${runId}`),
 
   // --- System --------------------------------------------------------------
   systemInfo: () => request<SystemInfo>('GET', '/api/system/info', { anonymous: true }),

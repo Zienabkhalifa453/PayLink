@@ -1,14 +1,14 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Ban, BadgeCheck, Building2, KeyRound, Play, Rocket, Scale, Timer, Users, Zap } from 'lucide-react';
+import { ArrowRight, Ban, BadgeCheck, BellRing, Building2, KeyRound, Play, Rocket, Scale, Timer, Users, Zap } from 'lucide-react';
 import { CategoryIcon, StatusBadge, toastError } from '../components/payment-bits';
 import { Alert, Badge, Button, Card, CardHeader, PageHeader, Select, cn } from '../components/ui';
 import { ApiError, api, newIdempotencyKey, type PayOutcome } from '../lib/api';
 import { formatMoney } from '../lib/format';
 import { useBillers, useWallet } from '../lib/queries';
 import { rememberPayment } from '../lib/recent';
-import { scenariosByBiller } from '../lib/scenarios';
+import { notificationScenarios, scenariosByBiller } from '../lib/scenarios';
 import { useSession } from '../lib/session';
 
 export function ScenariosPage() {
@@ -118,6 +118,33 @@ export function ScenariosPage() {
             <Rule icon={<Users className="size-4" />} title="Audit (staff)">
               Blocks, verifications, adjustments and catalog changes all appear in the <em>Audit trail</em> with the reason.
             </Rule>
+            <Rule icon={<Timer className="size-4" />} title="Velocity block (staff view)">
+              The 6th payment in 60 s also sets a 10-minute VELOCITY block: support sees it under <em>Customers</em>; top-ups
+              still work, and lifting a manual block leaves it in place.
+            </Rule>
+            <Rule icon={<Scale className="size-4" />} title="Reconciliation (staff)">
+              Pay meters ending 915, 916, 917 or 918, then run <em>Reconciliation</em> for ElectroCo today: each one shows up as
+              resolved or flagged.
+            </Rule>
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader
+            icon={<BellRing className="size-4" />}
+            title="SMS and push messages"
+            description="The mock provider reads the last 4 digits of the phone you register with. Messages show on the payment's page."
+          />
+          <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            {notificationScenarios.map((s) => (
+              <p key={s.ending} className="flex gap-3 px-5 py-3 text-sm">
+                <span className="font-mono text-zinc-500">…{s.ending}</span>
+                <span>{s.outcome}</span>
+              </p>
+            ))}
+            <p className="px-5 py-3 text-sm text-zinc-500 dark:text-zinc-400">
+              Any other phone: both messages are delivered at once. Retries run every 5 s in the API (Notifications:PollSeconds).
+            </p>
           </div>
         </Card>
       </div>

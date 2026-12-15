@@ -20,6 +20,7 @@ import { WalletPage } from './pages/WalletPage';
 import { AuditPage } from './pages/staff/AuditPage';
 import { CatalogPage } from './pages/staff/CatalogPage';
 import { NewAgentPage } from './pages/staff/NewAgentPage';
+import { ReconciliationPage } from './pages/staff/ReconciliationPage';
 import { UsersPage } from './pages/staff/UsersPage';
 
 const staff: Role[] = ['SUPPORT', 'ADMIN'];
@@ -44,6 +45,7 @@ export function App() {
           <Route path="staff/catalog" element={<Only roles={staff}><CatalogPage /></Only>} />
           <Route path="staff/agents" element={<Only roles={['ADMIN']}><NewAgentPage /></Only>} />
           <Route path="staff/audit" element={<Only roles={staff}><AuditPage /></Only>} />
+          <Route path="staff/reconciliation" element={<Only roles={staff}><ReconciliationPage /></Only>} />
           <Route path="scenarios" element={<ScenariosPage />} />
           <Route path="system" element={<SystemPage />} />
           <Route path="*" element={<NotFound />} />

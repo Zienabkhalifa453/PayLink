@@ -41,8 +41,26 @@ export const scenariosByBiller: Record<string, Scenario[]> = {
     {
       value: '01234567915',
       title: 'Silent biller',
-      outcome: 'Stays Unknown: every re-query (1, 5, 15 min) times out. Reconciliation must settle it.',
+      outcome: 'Stays Unknown: every re-query (1, 5, 15 min) times out. A reconciliation run (staff) finds it in the file: Completed.',
       tone: 'neutral',
+    },
+    {
+      value: '01234567916',
+      title: 'Refused, yet billed (hard case #7)',
+      outcome: 'Refused with E-41 and refunded, but ElectroCo lists it as paid: reconciliation flags REFUNDED_BUT_PAID.',
+      tone: 'danger',
+    },
+    {
+      value: '01234567917',
+      title: 'Amount differs in the file',
+      outcome: 'Completed at once; the settlement file shows 1.00 more: reconciliation flags AMOUNT_MISMATCH.',
+      tone: 'warning',
+    },
+    {
+      value: '01234567918',
+      title: 'Missing from the file',
+      outcome: 'Completed at once, but left out of the settlement file: reconciliation flags MISSING_IN_FILE.',
+      tone: 'warning',
     },
     {
       value: '01234567999',
@@ -115,3 +133,13 @@ export const scenariosByBiller: Record<string, Scenario[]> = {
     },
   ],
 };
+
+/**
+ * The mock SMS/push provider picks its behaviour from the last 4 digits of the customer's own phone
+ * (the number you register with), like the billers do from the account number.
+ */
+export const notificationScenarios: { ending: string; outcome: string }[] = [
+  { ending: '0991', outcome: 'SMS provider down: the SMS is retried after 30 s, 60 s, 120 s, then Undelivered (hard case #5).' },
+  { ending: '0992', outcome: 'The first SMS fails; the retry 30 s later is delivered.' },
+  { ending: '0993', outcome: 'Push provider down: the push message ends Undelivered; the SMS arrives.' },
+];

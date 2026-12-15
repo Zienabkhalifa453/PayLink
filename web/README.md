@@ -50,7 +50,11 @@ Other commands: `npm run typecheck`, `npm run build` (output in `dist/`), `npm r
 Other checks:
 
 - **Idempotency:** the result screen has **Send the same request again**. It sends the same Idempotency-Key, and the API must return the same payment.
-- **Race lab:** sends 2–6 payments at the same moment, for hard case #4 and the velocity limit.
+- **Race lab:** sends 2–6 payments at the same moment, for hard case #4 and the velocity limit. The 6th sets a 10-minute VELOCITY block that staff see on the customer's card under **Customers**.
+- **SMS and push (US-8.01/8.02):** each payment's page lists its messages, with attempts and the next retry. Register with a phone ending `0991` (SMS provider down: Undelivered after 4 attempts, hard case #5), `0992` (the first SMS fails, the retry works) or `0993` (push down).
+- **Reconciliation (US-10.01, staff):** pay ElectroCo meters ending `915` (silent: Unknown), `916` (refused but billed, hard case #7), `917` (different amount in the file) or `918` (missing from the file), then open **Reconciliation** and run ElectroCo for today. A biller with no file waits until 06:00 UTC the next day, then shows FILE_MISSING. The mocks serve a file for every past day, so that case is shown by the integration tests, with a test biller that sends no files.
+
+After pulling these changes, rebuild the mocks (`docker compose up -d --build mock-billers`) and restart the API, so the new tables and mock endpoints exist.
 
 ## Limits
 

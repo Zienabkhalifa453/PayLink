@@ -184,3 +184,65 @@ export interface Problem {
   code?: string;
   [extension: string]: unknown;
 }
+
+// --- Steps 8-10: velocity block, notifications, reconciliation ---------------
+
+export interface VelocityBlockView {
+  customerId: string;
+  blocked: boolean;
+  blockedUntil: string | null;
+}
+
+export type NotificationStatus = 'Pending' | 'Delivered' | 'Undelivered';
+
+export interface NotificationView {
+  id: string;
+  paymentId: string;
+  channel: 'Sms' | 'Push';
+  recipient: string;
+  title: string;
+  text: string;
+  status: NotificationStatus;
+  attempts: number;
+  nextAttemptAt: string | null;
+  lastError: string | null;
+  createdAt: string;
+  deliveredAt: string | null;
+}
+
+export type RunStatus = 'Waiting' | 'Completed' | 'FileMissing';
+
+export interface ReconciliationFindingView {
+  type: string;
+  reference: string | null;
+  paymentId: string | null;
+  payLinkStatus: string | null;
+  payLinkAmount: number | null;
+  billerAmount: number | null;
+  billerReference: string | null;
+  outcome: string | null;
+}
+
+export interface ReconciliationRunView {
+  id: string;
+  billerCode: string;
+  businessDate: string;
+  status: RunStatus;
+  startedAt: string;
+  checkedAt: string;
+  finishedAt: string | null;
+  fileLines: number;
+  matched: number;
+  findings: ReconciliationFindingView[];
+}
+
+export interface ReconciliationRunSummary {
+  id: string;
+  billerCode: string;
+  businessDate: string;
+  status: RunStatus;
+  startedAt: string;
+  fileLines: number;
+  matched: number;
+  findingCount: number;
+}
