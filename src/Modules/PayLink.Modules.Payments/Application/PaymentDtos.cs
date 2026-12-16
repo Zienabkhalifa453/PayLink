@@ -42,6 +42,9 @@ public sealed record PaymentView(
     DateTimeOffset UpdatedAt,
     IReadOnlyList<PaymentStatusChange> History)
 {
+    /// <summary>The agent who paid at a terminal (US-7.01), or null for an app payment.</summary>
+    public Guid? AgentId { get; init; }
+
     /// <summary>Did not go through: no money was taken, or it was returned.</summary>
     public bool Failed => Status is PaymentStatus.Rejected or PaymentStatus.Failed or PaymentStatus.Refunded;
 
