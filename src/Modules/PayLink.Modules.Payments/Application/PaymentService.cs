@@ -110,6 +110,9 @@ public sealed class PaymentService(
         return await GetAsync(payment.Id, CancellationToken.None);
     }
 
+    /// <summary>Recovers payments left Initiated or FundsHeld by a stopped process; returns how many it handled.</summary>
+    public Task<int> RecoverStalledAsync(DateTimeOffset now, CancellationToken ct = default) => throw new NotImplementedException();
+
     /// <summary>A payment, for its customer or for staff (checked by the caller).</summary>
     public async Task<Result<PaymentView>> GetAsync(Guid paymentId, CancellationToken ct)
     {
