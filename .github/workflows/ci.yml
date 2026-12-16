@@ -2,9 +2,11 @@
 #
 # Stage 1 (build-test):  restore -> lint -> build -> test + coverage report
 # Stage 2 (docker):      build images -> start full stack -> health checks -> tear down
+# Stage 3 (deploy):      pushes to main and phase-*/final tags only, on the self-hosted runner:
+#                        build images tagged with the short commit SHA -> deploy/deploy.sh
+#                        (DB backup, compose up, health check, automatic rollback on failure).
 #
-# Phase 2 adds Stage 3 (deploy): on main only, deploy to a self-hosted runner,
-# run health checks, and roll back to the previous image tag on failure.
+# Manual rollback: .github/workflows/rollback.yml. Runbook: docs/devops/README.md.
 
 name: CI
 
@@ -13,13 +15,14 @@ on:
     branches: ["**"]
     tags: ["phase-*", "final"]
   pull_request:
-    branches: [main]
+    branches: [main, devops]
   workflow_dispatch:
 
-# A newer push to the same branch cancels the older, still-running pipeline.
+# A newer push to the same branch cancels the older, still-running pipeline,
+# except on main and tags: a deploy must never be cancelled half-way (newer runs wait instead).
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
 
 permissions:
   contents: read
@@ -121,3 +124,50 @@ jobs:
       - name: Tear down
         if: always()
         run: docker compose down --volumes
+
+  deploy:
+    name: Deploy to staging (self-hosted)
+    needs: [build-test, docker]
+    # Only pushes (never pull requests, so code from forks never runs on the self-hosted machine).
+    # Off until the team has a runner: set the repository variable STAGING_DEPLOY=true (see docs/devops/README.md 7.1),
+    # otherwise a push to main would leave this job queued, waiting for a runner that does not exist.
+    if: >-
+      vars.STAGING_DEPLOY == 'true' &&
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' ||
+       startsWith(github.ref, 'refs/tags/phase-') ||
+       github.ref == 'refs/tags/final')
+    runs-on: [self-hosted]
+    timeout-minutes: 30
+    # Settings -> Environments -> staging: add required reviewers or a wait timer to protect it.
+    environment:
+      name: staging
+    # Shared with rollback.yml: two deploys or rollbacks never run at the same time.
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Image tag (short commit SHA)
+        id: tag
+        run: echo "tag=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Build images
+        env:
+          IMAGE_TAG: ${{ steps.tag.outputs.tag }}
+        run: docker compose build
+
+      - name: Deploy (health check, automatic rollback on failure)
+        env:
+          # Optional secrets of the "staging" environment. When one is not set, the value from
+          # ~/.paylink-deploy/paylink-staging.env on the runner (or the compose default) is used.
+          DB_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
+          DB_ROOT_PASSWORD: ${{ secrets.STAGING_DB_ROOT_PASSWORD }}
+          TOPUPNET_CALLBACK_SECRET: ${{ secrets.STAGING_TOPUPNET_CALLBACK_SECRET }}
+          ELECTROCO_SIGNING_KEY: ${{ secrets.STAGING_ELECTROCO_SIGNING_KEY }}
+        run: bash deploy/deploy.sh "${{ steps.tag.outputs.tag }}"

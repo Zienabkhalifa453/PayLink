@@ -1,20 +1,42 @@
-// Mock biller servers.
-// Phase 1: the service starts and reports health so docker compose can wire it in.
-// Phase 2: each biller gets its contract (see the student brief, section 2.4) and
-// failure switches (slow answer, error code, duplicate callback) for the hard-case tests.
+namespace PayLink.MockBillers;
 
-var builder = WebApplication.CreateBuilder(args);
-var app = builder.Build();
-
-var billers = new[]
+/// <summary>
+/// Mock biller servers for local runs, the load test and PayLink's integration tests (brief §2.4).
+/// Each biller speaks its own protocol, and the customer's number picks a scenario, so every hard case
+/// can be reproduced on demand: GET / lists them.
+/// Test infrastructure only: it must not reference any PayLink project.
+/// </summary>
+public sealed class MockBillersApp
 {
-    new { Code = "electroco", Service = "Electricity", Protocol = "REST/JSON (sync)", BasePath = "/electroco" },
-    new { Code = "aquaco", Service = "Water", Protocol = "SOAP-style XML (slow)", BasePath = "/aquaco" },
-    new { Code = "topupnet", Service = "Mobile top-up", Protocol = "REST/JSON (async callback)", BasePath = "/topupnet" },
-    new { Code = "netco", Service = "Internet", Protocol = "Daily CSV batch", BasePath = "/netco" },
-};
+    // Only static members; a class (not static) so tests can host it with WebApplicationFactory<MockBillersApp>.
+    private MockBillersApp()
+    {
+    }
 
-app.MapGet("/health/live", () => Results.Ok(new { status = "Healthy" }));
-app.MapGet("/", () => Results.Ok(new { service = "PayLink Mock Billers", billers }));
+    public static void Main(string[] args) => Build(args).Run();
 
-app.Run();
+    public static WebApplication Build(string[] args)
+    {
+        var builder = WebApplication.CreateBuilder(args);
+        builder.Services.AddOptions<MockOptions>().Bind(builder.Configuration.GetSection(MockOptions.SectionName));
+        builder.Services.AddSingleton<MockPaymentStore>();
+        builder.Services.AddHttpClient(TopUpNetApi.CallbackClient);
+
+        var app = builder.Build();
+
+        app.MapGet("/health/live", () => Results.Ok(new { status = "Healthy" }));
+        app.MapGet("/", () => Results.Ok(new
+        {
+            service = "PayLink Mock Billers",
+            billers = new object[] { ElectroCoApi.Description, ElectroCoV2Api.Description, AquaCoApi.Description, TopUpNetApi.Description },
+            notifications = NotificationProvidersApi.Description,
+        }));
+
+        app.MapElectroCo();
+        app.MapElectroCoV2();
+        app.MapAquaCo();
+        app.MapTopUpNet();
+        app.MapNotificationProviders();
+        return app;
+    }
+}

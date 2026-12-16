@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Modules\PayLink.Modules.Accounts\PayLink.Modules.Accounts.csproj" />
+  </ItemGroup>
+</Project>

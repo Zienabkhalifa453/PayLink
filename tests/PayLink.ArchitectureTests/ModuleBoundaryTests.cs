@@ -39,6 +39,17 @@ public sealed class ModuleBoundaryTests
     }
 
     [Fact]
+    public void Contracts_do_not_reference_any_module()
+    {
+        var references = typeof(PayLink.Contracts.Catalog.BillerCategory).Assembly.GetReferencedAssemblies()
+            .Where(r => r.Name!.StartsWith(ModulePrefix, StringComparison.Ordinal))
+            .Select(r => r.Name)
+            .ToList();
+
+        Assert.Empty(references);
+    }
+
+    [Fact]
     public void Every_module_has_its_own_assembly_and_unique_route_name()
     {
         var modules = ModuleCatalog.All;
