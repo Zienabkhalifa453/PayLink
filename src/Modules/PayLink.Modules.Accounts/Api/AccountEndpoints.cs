@@ -49,6 +49,16 @@ internal static class AccountEndpoints
             .WithSummary("Your available and held balance (FR-3).")
             .RequireAuthorization();
 
+        accounts.MapGet("/me/history", async (int? take, ClaimsPrincipal user, HistoryService service, CancellationToken ct) =>
+                (await service.GetAsync(user.GetUserId(), take ?? 50, ct)).ToHttp())
+            .WithSummary("Your payments and top-ups, newest first (US-1.04).")
+            .RequireAuthorization();
+
+        accounts.MapGet("/{userId:guid}/history", async (Guid userId, int? take, ClaimsPrincipal user, HistoryService service, CancellationToken ct) =>
+                user.CanSee(userId) ? (await service.GetAsync(userId, take ?? 50, ct)).ToHttp() : Error.Forbidden().ToProblem())
+            .WithSummary("A user's payments and top-ups, newest first: the user, support or admin only (US-1.04).")
+            .RequireAuthorization();
+
         accounts.MapGet("/{userId:guid}/wallet", async (Guid userId, ClaimsPrincipal user, WalletService service, CancellationToken ct) =>
                 user.CanSee(userId) ? (await service.GetBalanceAsync(userId, ct)).ToHttp() : Error.Forbidden().ToProblem())
             .WithSummary("A wallet's balance: the owner, support or admin only (US-1.03).")

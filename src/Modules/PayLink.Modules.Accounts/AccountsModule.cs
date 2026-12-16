@@ -33,6 +33,7 @@ public sealed class AccountsModule : IModule
 
         services.AddScoped<AccountService>();
         services.AddScoped<WalletService>();
+        services.AddScoped<HistoryService>();
 
         // What other modules may use, through PayLink.Contracts.
         services.AddScoped<IAccountDirectory, AccountDirectory>();
