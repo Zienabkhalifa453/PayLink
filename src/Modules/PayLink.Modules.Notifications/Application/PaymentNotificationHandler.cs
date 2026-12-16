@@ -10,7 +10,7 @@ namespace PayLink.Modules.Notifications.Application;
 
 /// <summary>
 /// US-8.01, D-15: an SMS and a push message after a payment is Completed or Failed (money returned).
-/// Runs on the event bus's background dispatcher, after the payment's transaction, so a slow or broken
+/// Runs when the outbox relay (ADR-004) delivers the event, after the payment's transaction, so a slow or broken
 /// provider never holds up or changes a payment. The same event twice sends nothing new.
 /// </summary>
 internal sealed partial class PaymentNotificationHandler(
