@@ -38,5 +38,17 @@ public static class PaymentErrors
 
     public static readonly Error PaymentNotFound = Error.NotFound("PAYMENT_NOT_FOUND", "There is no such payment.");
 
+    /// <summary>US-9.03 AC4: only a Completed payment can be reversed (a Failed or Refunded one already gave the money back).</summary>
+    public static readonly Error ReversalNotAllowed = new(
+        "REVERSAL_NOT_ALLOWED", "Only a completed payment can be reversed.", ErrorKind.Rule);
+
+    public static readonly Error ReversalAlreadyExists =
+        Error.Conflict("REVERSAL_ALREADY_EXISTS", "This payment already has a Reversal.");
+
+    public static readonly Error ReversalNotFound = Error.NotFound("REVERSAL_NOT_FOUND", "There is no such Reversal.");
+
+    public static readonly Error ReversalNotPending =
+        Error.Conflict("REVERSAL_NOT_PENDING", "This Reversal was already approved or rejected.");
+
     public static Error InvalidInput(string message) => new("INVALID_INPUT", message, ErrorKind.Validation);
 }

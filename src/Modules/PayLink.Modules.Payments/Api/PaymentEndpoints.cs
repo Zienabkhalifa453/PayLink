@@ -58,6 +58,30 @@ internal static class PaymentEndpoints
             .WithSummary("A payment with its status history (FR-20): its customer, the agent who paid it, support or admin only.")
             .RequireAuthorization();
 
+        payments.MapPost(
+                "/{paymentId:guid}/reversal",
+                async (Guid paymentId, ReversalRequest request, ClaimsPrincipal user, ReversalService reversals, CancellationToken ct) =>
+                    (await reversals.RequestAsync(user.GetUserId(), paymentId, request, ct)).ToHttp())
+            .WithSummary("Customer: ask for a Reversal of a Completed payment, with a reason; support decides (US-9.03).")
+            .RequireAuthorization(policy => policy.RequireRole(Roles.Customer));
+
+        var reversalsGroup = endpoints.MapGroup("/api/reversals").WithTags(tag)
+            .RequireAuthorization(policy => policy.RequireRole(Roles.Staff));
+
+        reversalsGroup.MapGet("/", async (string? status, ReversalService reversals, CancellationToken ct) =>
+                (await reversals.ListAsync(status, ct)).ToHttp())
+            .WithSummary("Support: Reversals in one status, REQUESTED by default, oldest first (US-9.03).");
+
+        reversalsGroup.MapPost("/{reversalId:guid}/approve", async (Guid reversalId, ClaimsPrincipal user, ReversalService reversals, CancellationToken ct) =>
+                (await reversals.ApproveAsync(user.GetUserId(), reversalId, ct)).ToHttp())
+            .WithSummary("Support: approve a Reversal. The customer gets amount + fee back from PayLink; an agent's commission is clawed back.");
+
+        reversalsGroup.MapPost(
+                "/{reversalId:guid}/reject",
+                async (Guid reversalId, ReversalRequest request, ClaimsPrincipal user, ReversalService reversals, CancellationToken ct) =>
+                    (await reversals.RejectAsync(user.GetUserId(), reversalId, request, ct)).ToHttp())
+            .WithSummary("Support: reject a Reversal, with a reason. No money moves.");
+
         endpoints.MapGet("/api/reports/daily-totals", async (string? date, DailyTotalsService totals, CancellationToken ct) =>
                 (await totals.ForDayAsync(date, ct)).ToHttp())
             .WithTags(tag)

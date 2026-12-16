@@ -67,6 +67,33 @@ public static class Postings
         return journal.Entries;
     }
 
+    /// <summary>
+    /// Approved Reversal (D-11): PayLink's adjustments account pays the customer back; no biller is involved.
+    /// The agent's commission, if any, goes back to fee income.
+    /// </summary>
+    public static IReadOnlyList<LedgerEntry> Reversal(
+        Guid customerWalletId,
+        Guid paymentId,
+        decimal credit,
+        Guid? agentWalletId,
+        decimal commission,
+        string reference,
+        DateTimeOffset now)
+    {
+        var journal = new Journal(reference, paymentId, now)
+            .Add(customerWalletId, BalanceBucket.Available, LedgerEntryType.Reversal, credit)
+            .Add(SystemWallets.Adjustments, BalanceBucket.Available, LedgerEntryType.Reversal, -credit);
+
+        if (agentWalletId is { } agent)
+        {
+            journal
+                .Add(agent, BalanceBucket.Available, LedgerEntryType.CommissionReversal, -commission)
+                .Add(SystemWallets.FeeIncome, BalanceBucket.Available, LedgerEntryType.CommissionReversal, commission);
+        }
+
+        return journal.Entries;
+    }
+
     /// <summary>Support correction (D-13): positive credits the wallet, negative debits it.</summary>
     public static IReadOnlyList<LedgerEntry> Adjustment(Guid walletId, decimal amount, string reference, DateTimeOffset now) =>
         new Journal(reference, null, now)

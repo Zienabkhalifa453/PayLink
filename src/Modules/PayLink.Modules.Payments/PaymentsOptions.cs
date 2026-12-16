@@ -40,4 +40,7 @@ public sealed class PaymentsOptions
 
     /// <summary>The business day of the daily totals (US-10.02) is the calendar day in this time zone (D-01).</summary>
     public string BusinessTimeZone { get; set; } = "Africa/Cairo";
+
+    /// <summary>reversal.include_fee: an approved Reversal gives back amount + fee (true) or the amount alone (D-11).</summary>
+    public bool ReversalIncludeFee { get; set; } = true;
 }

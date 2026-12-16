@@ -31,6 +31,9 @@ public sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> option
 
     public DbSet<PayerLock> PayerLocks => Set<PayerLock>();
 
+    /// <summary>US-9.03: Reversals of Completed payments.</summary>
+    public DbSet<Reversal> Reversals => Set<Reversal>();
+
     /// <summary>ADR-004: events saved with the change that caused them, sent afterwards by the relay.</summary>
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
@@ -112,6 +115,20 @@ public sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> option
             followUp.Property(f => f.BillerCode).HasMaxLength(30);
             followUp.HasIndex(f => f.AnswerDueAt);
             followUp.HasIndex(f => f.NextRequeryAt);
+        });
+
+        modelBuilder.Entity<Reversal>(reversal =>
+        {
+            reversal.Property(r => r.Id).ValueGeneratedNever();
+            reversal.Property(r => r.Reference).HasMaxLength(40);
+            reversal.HasIndex(r => r.Reference).IsUnique();
+            reversal.HasIndex(r => r.PaymentId).IsUnique();
+            reversal.Property(r => r.PaymentReference).HasMaxLength(40);
+            reversal.Property(r => r.Amount).HasPrecision(18, 2);
+            reversal.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
+            reversal.HasIndex(r => new { r.Status, r.RequestedAt });
+            reversal.Property(r => r.Reason).HasMaxLength(300);
+            reversal.Property(r => r.DecisionNote).HasMaxLength(300);
         });
 
         modelBuilder.Entity<BillerAnswerRecord>(answer =>

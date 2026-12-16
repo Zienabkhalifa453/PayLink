@@ -127,6 +127,51 @@ internal sealed class WalletLedger(AccountsDbContext db, TimeProvider clock) : I
         return Result.Success();
     }
 
+    public async Task<Result> ReverseAsync(PaymentReversal reversal, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(reversal);
+        if (reversal.Credit <= 0m)
+        {
+            return Result.Failure(Error.Validation("A Reversal must credit a positive amount."));
+        }
+
+        var customerWallet = await db.Wallets.AsNoTracking()
+            .FirstOrDefaultAsync(w => w.OwnerId == reversal.CustomerId, cancellationToken);
+        if (customerWallet is null)
+        {
+            return Result.Failure(AccountErrors.WalletNotFound);
+        }
+
+        await using var transaction = await Ledger.BeginAsync(db, cancellationToken);
+        await Ledger.LockAsync(db, customerWallet.Id, cancellationToken);
+
+        // Done once per payment: a repeated approval finds the entries and moves nothing.
+        var done = await db.LedgerEntries.AsNoTracking()
+            .AnyAsync(e => e.PaymentId == reversal.PaymentId && e.Type == LedgerEntryType.Reversal, cancellationToken);
+        if (done)
+        {
+            return Result.Success();
+        }
+
+        // The commission this payment paid, read from the ledger, so the clawback is exactly what was paid (D-05).
+        var commission = await db.LedgerEntries.AsNoTracking()
+            .Where(e => e.PaymentId == reversal.PaymentId && e.Type == LedgerEntryType.Commission && e.Amount > 0m)
+            .Select(e => new { e.WalletId, e.Amount })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (commission is not null)
+        {
+            // The agent may already have spent the commission; the clawback is still taken (the agent then owes it).
+            await Ledger.LockAsync(db, commission.WalletId, cancellationToken);
+        }
+
+        var now = clock.GetUtcNow();
+        db.LedgerEntries.AddRange(Postings.Reversal(
+            customerWallet.Id, reversal.PaymentId, reversal.Credit, commission?.WalletId, commission?.Amount ?? 0m, reversal.Reference, now));
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return Result.Success();
+    }
+
     /// <summary>Finds the hold and locks its wallet, then reads the hold again so its status is current.</summary>
     private async Task<Hold?> LockedHoldAsync(Guid paymentId, CancellationToken ct)
     {
