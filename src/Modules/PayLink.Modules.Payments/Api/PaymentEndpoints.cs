@@ -38,6 +38,12 @@ internal static class PaymentEndpoints
                 + "200 Completed; 202 being processed (do not pay again); 422 not paid, with the reason.")
             .RequireAuthorization(policy => policy.RequireRole(Roles.Customer));
 
+        payments.MapGet("/search", async (string? reference, PaymentSearchService search, CancellationToken ct) =>
+                (await search.FindAsync(reference, ct)).ToHttp())
+            .WithSummary("Support: find a payment by its PayLink or biller reference, with its full history, "
+                + "ledger entries, messages and biller answers (US-9.01).")
+            .RequireAuthorization(policy => policy.RequireRole(Roles.Staff));
+
         payments.MapGet("/{paymentId:guid}", async (Guid paymentId, ClaimsPrincipal user, PaymentService service, CancellationToken ct) =>
                 {
                     var result = await service.GetAsync(paymentId, ct);

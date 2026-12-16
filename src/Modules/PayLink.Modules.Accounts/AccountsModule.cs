@@ -38,6 +38,7 @@ public sealed class AccountsModule : IModule
         // What other modules may use, through PayLink.Contracts.
         services.AddScoped<IAccountDirectory, AccountDirectory>();
         services.AddScoped<IWalletLedger, WalletLedger>();
+        services.AddScoped<ILedgerQueries, LedgerQueries>();
         services.AddScoped<IAuditTrail, AuditTrail>();
 
         services.AddHostedService<AccountsDatabaseInitializer>();

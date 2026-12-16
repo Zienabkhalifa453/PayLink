@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using PayLink.Contracts.Notifications;
 using PayLink.Contracts.Payments;
 using PayLink.Modules.Notifications.Api;
 using PayLink.Modules.Notifications.Application;
@@ -41,6 +42,7 @@ public sealed class NotificationsModule : IModule
         });
         services.AddScoped<INotificationProvider, HttpNotificationProvider>();
         services.AddScoped<NotificationSender>();
+        services.AddScoped<INotificationLog, NotificationLog>();
         services.AddScoped(provider => new NotificationRetryService(
             provider.GetRequiredService<NotificationsDbContext>(), provider.GetRequiredService<NotificationSender>()));
 
