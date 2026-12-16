@@ -33,6 +33,7 @@ public sealed class PaymentsModule : IModule
         services.AddScoped<QuoteService>();
         services.AddScoped<PaymentService>();
         services.AddScoped<PaymentSearchService>();
+        services.AddScoped<DailyTotalsService>();
         services.AddScoped<BillerResultHandler>();
         services.AddScoped<PaymentFollowUpService>();
         services.AddSingleton<OutboxSignal>();

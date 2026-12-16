@@ -37,4 +37,7 @@ public sealed class PaymentsOptions
 
     /// <summary>ADR-004: after this many failed attempts an outbox row is parked for support.</summary>
     public int OutboxMaxAttempts { get; set; } = 10;
+
+    /// <summary>The business day of the daily totals (US-10.02) is the calendar day in this time zone (D-01).</summary>
+    public string BusinessTimeZone { get; set; } = "Africa/Cairo";
 }

@@ -58,6 +58,13 @@ internal static class PaymentEndpoints
             .WithSummary("A payment with its status history (FR-20): its customer, the agent who paid it, support or admin only.")
             .RequireAuthorization();
 
+        endpoints.MapGet("/api/reports/daily-totals", async (string? date, DailyTotalsService totals, CancellationToken ct) =>
+                (await totals.ForDayAsync(date, ct)).ToHttp())
+            .WithTags(tag)
+            .WithSummary("Admin: payments, value, fees, commissions, Reversals and failures per biller for one Cairo business day "
+                + "(US-10.02). date is yyyy-MM-dd; without it, today.")
+            .RequireAuthorization(policy => policy.RequireRole(Roles.Admin));
+
         return endpoints;
     }
 

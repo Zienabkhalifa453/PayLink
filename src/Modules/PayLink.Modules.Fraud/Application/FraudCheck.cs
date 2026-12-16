@@ -2,6 +2,7 @@ using PayLink.Contracts.Fraud;
 using PayLink.Modules.Fraud.Domain;
 using PayLink.Modules.Fraud.Domain.Rules;
 using PayLink.SharedKernel.Results;
+using PayLink.SharedKernel.Time;
 
 namespace PayLink.Modules.Fraud.Application;
 
@@ -15,8 +16,7 @@ internal sealed class FraudCheck(FraudPolicy policy, FraudOptions options, IVelo
     {
         // "Today" is the calendar day in Cairo (D-01), whatever the server's own time zone is.
         var zone = TimeZones.Find(options.DailyLimits.TimeZone);
-        var localMidnight = TimeZoneInfo.ConvertTime(now, zone).Date;
-        var startOfDay = new DateTimeOffset(localMidnight, zone.GetUtcOffset(localMidnight)).ToUniversalTime();
+        var startOfDay = TimeZones.StartOfDay(TimeZones.DayOf(now, zone), zone);
 
         return new FraudWindows(startOfDay, now.AddSeconds(-options.Velocity.WindowSeconds));
     }
