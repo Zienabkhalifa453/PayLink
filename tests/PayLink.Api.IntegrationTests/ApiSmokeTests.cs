@@ -34,12 +34,12 @@ public sealed class ApiSmokeTests(ApiWithoutDatabaseFactory factory)
     }
 
     [Fact]
-    public async Task System_info_lists_all_eight_modules()
+    public async Task System_info_lists_all_nine_modules()
     {
         var response = await _client.GetAsync(new Uri("/api/system/info", UriKind.Relative));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal(8, json.RootElement.GetProperty("modules").GetArrayLength());
+        Assert.Equal(9, json.RootElement.GetProperty("modules").GetArrayLength());
     }
 }

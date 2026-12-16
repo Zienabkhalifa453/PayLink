@@ -23,6 +23,7 @@
     <ProjectReference Include="..\Modules\PayLink.Modules.Fees\PayLink.Modules.Fees.csproj" />
     <ProjectReference Include="..\Modules\PayLink.Modules.Notifications\PayLink.Modules.Notifications.csproj" />
     <ProjectReference Include="..\Modules\PayLink.Modules.Fraud\PayLink.Modules.Fraud.csproj" />
+    <ProjectReference Include="..\Modules\PayLink.Modules.Configuration\PayLink.Modules.Configuration.csproj" />
     <ProjectReference Include="..\Modules\PayLink.Modules.Reconciliation\PayLink.Modules.Reconciliation.csproj" />
   </ItemGroup>
 </Project>
