@@ -23,6 +23,12 @@ public sealed class PaymentsOptions
     /// <summary>How often the follow-up worker looks for due re-queries and overdue answers. 0 turns it off (tests run it by hand).</summary>
     public int FollowUpPollSeconds { get; set; } = 15;
 
+    /// <summary>
+    /// A payment still Initiated or FundsHeld this long after its last change was left half-way by a stopped process:
+    /// the follow-up worker rejects it (Initiated) or sends it on (FundsHeld). A normal payment passes both in milliseconds.
+    /// </summary>
+    public int StalledPaymentSeconds { get; set; } = 120;
+
     /// <summary>ADR-004: how often the outbox relay looks for unsent events when nothing woke it. 0 turns it off.</summary>
     public int OutboxPollMilliseconds { get; set; } = 1000;
 

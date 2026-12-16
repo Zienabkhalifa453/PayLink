@@ -5,7 +5,10 @@ using Microsoft.Extensions.Options;
 
 namespace PayLink.Modules.Payments.Application;
 
-/// <summary>Runs <see cref="PaymentFollowUpService"/> every Payments:FollowUpPollSeconds (0 = off).</summary>
+/// <summary>
+/// Runs <see cref="PaymentFollowUpService"/> and the stalled-payment recovery (<see cref="PaymentService.RecoverStalledAsync"/>)
+/// every Payments:FollowUpPollSeconds (0 = off).
+/// </summary>
 internal sealed partial class PaymentFollowUpWorker(
     IServiceScopeFactory scopes,
     IOptions<PaymentsOptions> options,
@@ -27,6 +30,7 @@ internal sealed partial class PaymentFollowUpWorker(
             {
                 await using var scope = scopes.CreateAsyncScope();
                 await scope.ServiceProvider.GetRequiredService<PaymentFollowUpService>().RunDueAsync(clock.GetUtcNow(), stoppingToken);
+                await scope.ServiceProvider.GetRequiredService<PaymentService>().RecoverStalledAsync(clock.GetUtcNow(), stoppingToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

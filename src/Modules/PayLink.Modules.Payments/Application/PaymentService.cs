@@ -110,8 +110,35 @@ public sealed class PaymentService(
         return await GetAsync(payment.Id, CancellationToken.None);
     }
 
-    /// <summary>Recovers payments left Initiated or FundsHeld by a stopped process; returns how many it handled.</summary>
-    public Task<int> RecoverStalledAsync(DateTimeOffset now, CancellationToken ct = default) => throw new NotImplementedException();
+    /// <summary>
+    /// Finishes payments whose request stopped half-way (the process stopped), once nothing has happened to them for
+    /// Payments:StalledPaymentSeconds. Initiated never reached the biller: it is Rejected (PAYMENT_INTERRUPTED) and a
+    /// hold, if one was made, is released. FundsHeld passed its checks and cannot fail (D-09): it is sent to the biller now.
+    /// Run by the follow-up worker; returns how many payments it looked at.
+    /// </summary>
+    public async Task<int> RecoverStalledAsync(DateTimeOffset now, CancellationToken ct = default)
+    {
+        var before = now.AddSeconds(-options.Value.StalledPaymentSeconds);
+        var stalled = await db.Payments.AsNoTracking()
+            .Where(p => (p.Status == PaymentStatus.Initiated || p.Status == PaymentStatus.FundsHeld) && p.UpdatedAt <= before)
+            .OrderBy(p => p.UpdatedAt)
+            .Select(p => new { p.Id, p.CustomerId, p.Status })
+            .Take(100)
+            .ToListAsync(ct);
+        foreach (var payment in stalled)
+        {
+            if (payment.Status == PaymentStatus.Initiated)
+            {
+                await InterruptAsync(payment.Id, payment.CustomerId, ct);
+            }
+            else
+            {
+                await SendAsync(payment.Id, payment.CustomerId, CancellationToken.None);
+            }
+        }
+
+        return stalled.Count;
+    }
 
     /// <summary>A payment, for its customer or for staff (checked by the caller).</summary>
     public async Task<Result<PaymentView>> GetAsync(Guid paymentId, CancellationToken ct)
@@ -152,13 +179,34 @@ public sealed class PaymentService(
             return;
         }
 
-        // d. Send it. The follow-up makes sure it never waits for ever, even if this process stops.
+        // d. Send it.
+        await SendAsync(paymentId, quote.CustomerId, ct);
+    }
+
+    /// <summary>
+    /// FundsHeld → SentToBiller, then the biller's answer. The step is claimed under the payer lock, so the request and
+    /// the stalled-payment recovery never both send one payment. The follow-up makes sure it never waits for ever.
+    /// </summary>
+    private async Task SendAsync(Guid paymentId, Guid customerId, CancellationToken ct)
+    {
+        await PaymentLocks.EnsurePayerAsync(db, customerId, ct);
         db.ChangeTracker.Clear();
-        var payment = await db.Payments.FirstAsync(p => p.Id == paymentId, ct);
-        now = clock.GetUtcNow();
-        payment.MarkSentToBiller(now);
-        db.FollowUps.Add(PaymentFollowUp.Start(payment, now.AddSeconds(options.Value.ReplyDueSeconds)));
-        await db.SaveChangesAsync(ct);
+        Payment payment;
+        await using (var transaction = await PaymentLocks.BeginAsync(db, ct))
+        {
+            await PaymentLocks.LockPayerAsync(db, customerId, ct);
+            payment = await db.Payments.FirstAsync(p => p.Id == paymentId, ct);
+            if (payment.Status != PaymentStatus.FundsHeld)
+            {
+                return; // Already sent (or finished) by someone else.
+            }
+
+            var now = clock.GetUtcNow();
+            payment.MarkSentToBiller(now);
+            db.FollowUps.Add(PaymentFollowUp.Start(payment, now.AddSeconds(options.Value.ReplyDueSeconds)));
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+        }
 
         var reference = payment.Reference;
         var answer = await billers.SendPaymentAsync(
@@ -166,6 +214,31 @@ public sealed class PaymentService(
             lateAnswer => ApplyLateAnswerAsync(reference, lateAnswer),
             ct);
         await results.ApplyAsync(reference, answer, BillerAnswerSource.Reply, ct);
+    }
+
+    /// <summary>An Initiated payment whose request stopped: release a hold if the request made one, then reject it.</summary>
+    private async Task InterruptAsync(Guid paymentId, Guid customerId, CancellationToken ct)
+    {
+        await PaymentLocks.EnsurePayerAsync(db, customerId, ct);
+        db.ChangeTracker.Clear();
+        await using var transaction = await PaymentLocks.BeginAsync(db, ct);
+        await PaymentLocks.LockPayerAsync(db, customerId, ct);
+        var payment = await db.Payments.FirstAsync(p => p.Id == paymentId, ct);
+        if (payment.Status != PaymentStatus.Initiated)
+        {
+            return; // The request finished after all.
+        }
+
+        // Safe to repeat: a released hold stays released; no hold means the request stopped before the hold.
+        var released = await wallets.ReleaseAsync(paymentId, ct);
+        if (released.IsFailure && released.Error.Code != "HOLD_NOT_FOUND")
+        {
+            throw new InvalidOperationException($"Could not release the hold of stalled payment {payment.Reference}: {released.Error.Code}.");
+        }
+
+        payment.Reject(PaymentErrors.Interrupted.Code, PaymentErrors.Interrupted.Message, clock.GetUtcNow());
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
     }
 
     private async Task<bool> CheckAndHoldAsync(Guid paymentId, Quote quote, AccountStanding account, CancellationToken ct)

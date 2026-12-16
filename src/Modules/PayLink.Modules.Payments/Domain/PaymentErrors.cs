@@ -32,6 +32,10 @@ public static class PaymentErrors
 
     public static readonly Error AccountNotFound = Error.NotFound("ACCOUNT_NOT_FOUND", "There is no such account.");
 
+    /// <summary>The request stopped before the payment reached the biller; recovered by the follow-up worker.</summary>
+    public static readonly Error Interrupted = new(
+        "PAYMENT_INTERRUPTED", "PayLink stopped before your payment reached the biller. No money was taken; please pay again.", ErrorKind.Rule);
+
     public static readonly Error PaymentNotFound = Error.NotFound("PAYMENT_NOT_FOUND", "There is no such payment.");
 
     public static Error InvalidInput(string message) => new("INVALID_INPUT", message, ErrorKind.Validation);
