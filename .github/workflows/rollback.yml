@@ -1,0 +1,47 @@
+# Manual rollback of the staging deployment (Actions -> Rollback staging -> Run workflow).
+#
+# Leave "tag" empty to go back to the previously deployed version, or give an image tag
+# (a short commit SHA that was deployed before; its images must still be on the runner).
+# Rolls back the APPLICATION only; database migrations are not undone. Runbook: docs/devops/README.md.
+
+name: Rollback staging
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Image tag to go back to (empty = the previous deployed version)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    name: Roll back staging (self-hosted)
+    runs-on: [self-hosted]
+    timeout-minutes: 15
+    environment:
+      name: staging
+    # Same group as the deploy job in ci.yml: never runs at the same time as a deploy.
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Roll back (health check; returns to the running version if the target fails)
+        env:
+          # Passed through the environment, never pasted into the script (no injection).
+          TAG: ${{ inputs.tag }}
+          DB_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
+          DB_ROOT_PASSWORD: ${{ secrets.STAGING_DB_ROOT_PASSWORD }}
+          TOPUPNET_CALLBACK_SECRET: ${{ secrets.STAGING_TOPUPNET_CALLBACK_SECRET }}
+          ELECTROCO_SIGNING_KEY: ${{ secrets.STAGING_ELECTROCO_SIGNING_KEY }}
+        run: bash deploy/rollback.sh ${TAG:+"$TAG"}
