@@ -9,6 +9,9 @@ public interface IAccountDirectory
 {
     /// <summary>The user, or null if there is no such user.</summary>
     Task<AccountStanding?> FindAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>The user with this phone number, or null (an agent pays only for registered customers, D-06).</summary>
+    Task<AccountStanding?> FindByPhoneAsync(string phone, CancellationToken cancellationToken = default);
 }
 
 /// <param name="Role">One of the D-21 roles: CUSTOMER, AGENT, SUPPORT, ADMIN.</param>

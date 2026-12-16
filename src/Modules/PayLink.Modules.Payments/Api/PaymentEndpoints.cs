@@ -21,22 +21,23 @@ internal static class PaymentEndpoints
 
         payments.MapPost("/quotes", async (QuoteRequest request, ClaimsPrincipal user, QuoteService quotes, CancellationToken ct) =>
                 {
-                    var result = await quotes.CreateAsync(user.GetUserId(), request, ct);
+                    var result = await quotes.CreateAsync(user.GetUserId(), user.IsInRole(Roles.Agent), request, ct);
                     return result.IsSuccess
                         ? Results.Created($"/api/payments/quotes/{result.Value.QuoteId}", result.Value)
                         : result.Error.ToProblem();
                 })
-            .WithSummary("See amount, fee and total before paying (US-3.01). The Quote is valid for quote.ttl_minutes.")
-            .RequireAuthorization(policy => policy.RequireRole(Roles.Customer));
+            .WithSummary("See amount, fee and total before paying (US-3.01). The Quote is valid for quote.ttl_minutes. "
+                + "An agent adds customerPhone: the registered customer whose bill the agent pays (US-7.01).")
+            .RequireAuthorization(policy => policy.RequireRole(Roles.Customer, Roles.Agent));
 
         payments.MapPost(
                 "/",
                 async (PayRequest request, [FromHeader(Name = IdempotencyHeader)] string? key, ClaimsPrincipal user,
                     PaymentService service, CancellationToken ct) =>
                     ToResponse(await service.PayAsync(user.GetUserId(), key, request, ct)))
-            .WithSummary("Pay a Quote from your wallet (US-4.01). Needs an Idempotency-Key. "
-                + "200 Completed; 202 being processed (do not pay again); 422 not paid, with the reason.")
-            .RequireAuthorization(policy => policy.RequireRole(Roles.Customer));
+            .WithSummary("Pay a Quote from your wallet (US-4.01); an agent pays from the agent's wallet (US-7.01). "
+                + "Needs an Idempotency-Key. 200 Completed; 202 being processed (do not pay again); 422 not paid, with the reason.")
+            .RequireAuthorization(policy => policy.RequireRole(Roles.Customer, Roles.Agent));
 
         payments.MapGet("/search", async (string? reference, PaymentSearchService search, CancellationToken ct) =>
                 (await search.FindAsync(reference, ct)).ToHttp())
@@ -47,14 +48,14 @@ internal static class PaymentEndpoints
         payments.MapGet("/{paymentId:guid}", async (Guid paymentId, ClaimsPrincipal user, PaymentService service, CancellationToken ct) =>
                 {
                     var result = await service.GetAsync(paymentId, ct);
-                    if (result.IsSuccess && !user.CanSee(result.Value.CustomerId))
+                    if (result.IsSuccess && !user.CanSee(result.Value.CustomerId) && result.Value.AgentId != user.GetUserId())
                     {
                         return Error.Forbidden().ToProblem();
                     }
 
                     return result.ToHttp();
                 })
-            .WithSummary("A payment with its status history (FR-20): its customer, support or admin only.")
+            .WithSummary("A payment with its status history (FR-20): its customer, the agent who paid it, support or admin only.")
             .RequireAuthorization();
 
         return endpoints;

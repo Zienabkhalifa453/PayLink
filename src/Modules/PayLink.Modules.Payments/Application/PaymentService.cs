@@ -31,7 +31,7 @@ public sealed class PaymentService(
     private static readonly PaymentStatus[] _countedToday =
         [PaymentStatus.FundsHeld, PaymentStatus.SentToBiller, PaymentStatus.Unknown, PaymentStatus.Completed];
 
-    public async Task<Result<PaymentView>> PayAsync(Guid customerId, string? idempotencyKey, PayRequest request, CancellationToken ct)
+    public async Task<Result<PaymentView>> PayAsync(Guid actorId, string? idempotencyKey, PayRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (string.IsNullOrWhiteSpace(idempotencyKey))
@@ -52,7 +52,7 @@ public sealed class PaymentService(
 
         // 1. A repeat of an earlier request: no new payment, just its current state (hard case #1).
         var now = clock.GetUtcNow();
-        var earlier = await FindKeyAsync(customerId, key, ct);
+        var earlier = await FindKeyAsync(actorId, key, ct);
         if (earlier is not null)
         {
             if (earlier.CreatedAt > now.AddHours(-options.Value.IdempotencyTtlHours))
@@ -61,10 +61,12 @@ public sealed class PaymentService(
             }
 
             // Older than the TTL: the key may be used again.
-            await db.RequestKeys.Where(k => k.ActorId == customerId && k.Key == key).ExecuteDeleteAsync(ct);
+            await db.RequestKeys.Where(k => k.ActorId == actorId && k.Key == key).ExecuteDeleteAsync(ct);
         }
 
-        var quote = await db.Quotes.AsNoTracking().FirstOrDefaultAsync(q => q.Id == quoteId && q.CustomerId == customerId, ct);
+        // The customer pays their own Quote; an agent pays the Quotes the agent asked for (US-7.01).
+        var quote = await db.Quotes.AsNoTracking().FirstOrDefaultAsync(
+            q => q.Id == quoteId && (q.AgentId == actorId || (q.AgentId == null && q.CustomerId == actorId)), ct);
         if (quote is null)
         {
             return PaymentErrors.QuoteNotFound;
@@ -72,10 +74,10 @@ public sealed class PaymentService(
 
         // 2. Key, payment and the claim on the Quote are saved together, or not at all.
         var payment = Payment.Initiate(
-            new NewPayment(customerId, null, quote.ServiceId, quote.BillerCode, quote.AccountNumber, quote.Amount, quote.Fee), now);
+            new NewPayment(quote.CustomerId, quote.AgentId, quote.ServiceId, quote.BillerCode, quote.AccountNumber, quote.Amount, quote.Fee), now);
         await using (var transaction = await PaymentLocks.BeginAsync(db, ct))
         {
-            db.RequestKeys.Add(PaymentRequestKey.Create(customerId, key, quoteId, payment.Id, now));
+            db.RequestKeys.Add(PaymentRequestKey.Create(actorId, key, quoteId, payment.Id, now));
             try
             {
                 await db.SaveChangesAsync(ct);
@@ -85,7 +87,7 @@ public sealed class PaymentService(
                 // The same key arrived twice at once: the first one wins, this one reports on it.
                 await transaction.RollbackAsync(ct);
                 db.ChangeTracker.Clear();
-                var winner = await FindKeyAsync(customerId, key, ct);
+                var winner = await FindKeyAsync(actorId, key, ct);
                 return winner is null ? PaymentErrors.IdempotencyKeyReused : await ReplayAsync(winner, quoteId, ct);
             }
 
@@ -198,7 +200,7 @@ public sealed class PaymentService(
 
         // The funds are checked last, by the hold itself (D-37); a failed hold moves no money.
         var result = check.IsSuccess
-            ? await wallets.HoldAsync(new FundsHold(paymentId, quote.CustomerId, payment.Total, payment.Reference), ct)
+            ? await wallets.HoldAsync(new FundsHold(paymentId, quote.AgentId ?? quote.CustomerId, payment.Total, payment.Reference), ct)
             : check;
         if (result.IsFailure)
         {

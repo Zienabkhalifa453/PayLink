@@ -1,28 +1,55 @@
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
+using PayLink.Contracts.Accounts;
 using PayLink.Contracts.Billers;
 using PayLink.Contracts.Catalog;
 using PayLink.Contracts.Fees;
 using PayLink.Modules.Payments.Domain;
 using PayLink.Modules.Payments.Infrastructure;
 using PayLink.SharedKernel.Results;
+using PayLink.SharedKernel.Security;
 
 namespace PayLink.Modules.Payments.Application;
 
-/// <summary>US-3.01: the customer sees amount, fee and total before paying. No answer from the biller, no Quote (D-35).</summary>
+/// <summary>
+/// US-3.01: the customer sees amount, fee and total before paying. No answer from the biller, no Quote (D-35).
+/// An agent asks for a Quote on behalf of a registered customer, named by phone (US-7.01, D-06).
+/// </summary>
 public sealed class QuoteService(
     PaymentsDbContext db,
     IBillerCatalog catalog,
     IBillerGateway billers,
     IFeeCalculator fees,
+    IAccountDirectory accounts,
     IOptionsSnapshot<PaymentsOptions> options,
     TimeProvider clock)
 {
     private static readonly TimeSpan _patternTimeout = TimeSpan.FromMilliseconds(100);
 
-    public async Task<Result<QuoteView>> CreateAsync(Guid customerId, QuoteRequest request, CancellationToken ct)
+    public async Task<Result<QuoteView>> CreateAsync(Guid callerId, bool callerIsAgent, QuoteRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
+        var (customerId, agentId) = (callerId, (Guid?)null);
+        if (callerIsAgent)
+        {
+            if (string.IsNullOrWhiteSpace(request.CustomerPhone))
+            {
+                return Error.Validation("customerPhone is required: the registered customer whose bill you pay.");
+            }
+
+            var customer = await accounts.FindByPhoneAsync(request.CustomerPhone, ct);
+            if (customer is null || customer.Role != Roles.Customer)
+            {
+                return PaymentErrors.CustomerNotFound;
+            }
+
+            (customerId, agentId) = (customer.UserId, callerId);
+        }
+        else if (request.CustomerPhone is not null)
+        {
+            return Error.Validation("customerPhone is only for agents paying for a customer.");
+        }
+
         if (request.ServiceId is not { } serviceId)
         {
             return Error.Validation("serviceId is required.");
@@ -75,7 +102,8 @@ public sealed class QuoteService(
 
         var fee = fees.CalculateFee(service.BillerCode, service.Category, amount);
         var quote = Quote.Create(
-            customerId, service, accountNumber, fee.Amount, fee.Fee, clock.GetUtcNow(), TimeSpan.FromMinutes(options.Value.QuoteTtlMinutes));
+            customerId, service, accountNumber, fee.Amount, fee.Fee, clock.GetUtcNow(), TimeSpan.FromMinutes(options.Value.QuoteTtlMinutes),
+            agentId);
         db.Quotes.Add(quote);
         await db.SaveChangesAsync(ct);
 

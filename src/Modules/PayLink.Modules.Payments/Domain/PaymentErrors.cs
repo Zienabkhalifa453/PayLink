@@ -27,6 +27,9 @@ public static class PaymentErrors
     public static readonly Error QuoteExpired =
         new("QUOTE_EXPIRED", "This quote has expired. Ask for a new quote. No money was taken.");
 
+    public static readonly Error CustomerNotFound =
+        Error.NotFound("CUSTOMER_NOT_FOUND", "No customer is registered with this phone number. Agents pay only for registered customers.");
+
     public static readonly Error AccountNotFound = Error.NotFound("ACCOUNT_NOT_FOUND", "There is no such account.");
 
     public static readonly Error PaymentNotFound = Error.NotFound("PAYMENT_NOT_FOUND", "There is no such payment.");

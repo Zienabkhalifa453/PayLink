@@ -340,6 +340,10 @@ namespace PayLink.Modules.Payments.Infrastructure.Migrations
                         .HasColumnType("varchar(40)")
                         .HasColumnName("account_number");
 
+                    b.Property<Guid?>("AgentId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("agent_id");
+
                     b.Property<decimal>("Amount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")

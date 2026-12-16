@@ -5,7 +5,8 @@ namespace PayLink.Modules.Payments.Application;
 
 /// <param name="Fields">The service's input fields by key, e.g. { "meterNumber": "01234567890" }.</param>
 /// <param name="Amount">Only for services where the customer enters the amount (mobile top-up, D-03).</param>
-public sealed record QuoteRequest(Guid? ServiceId, IReadOnlyDictionary<string, string?>? Fields, decimal? Amount = null);
+/// <param name="CustomerPhone">Agents only: the registered customer whose bill the agent pays (US-7.01, D-06).</param>
+public sealed record QuoteRequest(Guid? ServiceId, IReadOnlyDictionary<string, string?>? Fields, decimal? Amount = null, string? CustomerPhone = null);
 
 public sealed record QuoteView(
     Guid QuoteId,
@@ -67,7 +68,10 @@ public sealed record PaymentView(
             payment.BillerReference,
             payment.CreatedAt,
             payment.UpdatedAt,
-            payment.History.OrderBy(h => h.At).ToList());
+            payment.History.OrderBy(h => h.At).ToList())
+        {
+            AgentId = payment.AgentId,
+        };
     }
 
     private static string MessageFor(Payment payment) => payment.Status switch

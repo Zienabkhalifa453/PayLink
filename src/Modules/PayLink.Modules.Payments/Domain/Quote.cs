@@ -44,17 +44,28 @@ public sealed class Quote
 
     public DateTimeOffset ExpiresAt { get; private set; }
 
+    /// <summary>The agent who asked for it, to pay for the customer from the agent's wallet (US-7.01); null for the customer's own Quote.</summary>
+    public Guid? AgentId { get; private set; }
+
     /// <summary>The payment that used this Quote, once paid.</summary>
     public Guid? PaymentId { get; private set; }
 
     public static Quote Create(
-        Guid customerId, CatalogService service, string accountNumber, decimal amount, decimal fee, DateTimeOffset now, TimeSpan lifetime)
+        Guid customerId,
+        CatalogService service,
+        string accountNumber,
+        decimal amount,
+        decimal fee,
+        DateTimeOffset now,
+        TimeSpan lifetime,
+        Guid? agentId = null)
     {
         ArgumentNullException.ThrowIfNull(service);
         return new Quote
         {
             Id = Guid.NewGuid(),
             CustomerId = customerId,
+            AgentId = agentId,
             ServiceId = service.ServiceId,
             BillerCode = service.BillerCode,
             BillerName = service.BillerName,
