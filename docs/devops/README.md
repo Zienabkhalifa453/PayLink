@@ -36,14 +36,14 @@ paylink/
 ```mermaid
 flowchart LR
     client([Client / Swagger UI]) -->|":5080"| api[api<br/>PayLink.Api]
-    api -->|SQL| db[(db<br/>PostgreSQL 16)]
+    api -->|SQL| db[(db<br/>MySQL 8.4)]
     api -->|HTTP| mocks[mock-billers<br/>ElectroCo / AquaCo / TopUpNet / NetCo]
     client -.->|":5090"| mocks
 ```
 
 | Service | Image | Host port | Health |
 |---|---|---|---|
-| `db` | `postgres:16-alpine` | 5432 | `pg_isready` |
+| `db` | `mysql:8.4` | 3307 (3306 inside the network) | `SELECT 1` over TCP as the app user |
 | `mock-billers` | `paylink/mock-billers` | 5090 | `GET /health/live` |
 | `api` | `paylink/api` | 5080 | `GET /health/live` (process), `GET /health/ready` (database) |
 
@@ -67,7 +67,7 @@ flowchart LR
 | Docker | An image that does not build, or a container that is not healthy within 180 s |
 | Health checks | API not live, database not reachable, mock billers down, or no OpenAPI document |
 
-Planned for Phase 2: a coverage gate (≥ 70% on domain logic) and a `deploy` job on `main` that runs on a self-hosted runner, re-runs the health checks, and rolls back to the previous image tag if they fail.
+Phase 2 adds a third job, `Deploy to staging (self-hosted)`, on pushes to `main` and on `phase-*` / `final` tags: see [section 7](#7-deploy-and-rollback-phase-2-step-13).
 
 ## 4. Branch protection and PR rules (set once in GitHub)
 
@@ -119,3 +119,97 @@ flowchart LR
 - [ ] Branch protection on `main` is enabled (screenshot in the PDF report)
 - [ ] `docs/requirements.md`, `docs/design/`, `docs/prompt-log.md` are committed
 - [ ] `git tag phase-1 && git push origin phase-1`, and the pipeline is green on the tag
+
+## 7. Deploy and rollback (Phase 2, step 13)
+
+The "staging" environment is the full docker compose stack (db, mock billers, api) running on a machine of the team, under its own compose project `paylink-staging`, with its own ports (api 6080, mock billers 6090, db 6307) so it can run next to the local dev stack. A GitHub **self-hosted runner** on that machine runs the deploy.
+
+| File | What it does |
+|---|---|
+| `deploy/deploy.sh <tag>` | Backs up the database, starts the images with that tag, waits for `/health/ready`, rolls back on failure |
+| `deploy/rollback.sh [tag]` | Goes back to the previous tag (or the one named), with the same health check |
+| `deploy/restore-db.sh <backup> --yes` | Restores a database backup taken by `deploy.sh` (bad migration) |
+| `deploy/staging.env.example` | Ports and secrets of the target machine (copy it there, never commit the real one) |
+| `.github/workflows/ci.yml`, job `deploy` | Builds images tagged with the short commit SHA and runs `deploy.sh` |
+| `.github/workflows/rollback.yml` | Manual rollback from the Actions tab |
+
+State lives on the target machine, outside the checkout (CI cleans the workspace): `~/.paylink-deploy/paylink-staging/` holds `current` and `previous` (image tags), `history.log` and `backups/`. The env file is `~/.paylink-deploy/paylink-staging.env`. All paths and ports can be changed with environment variables (list at the top of `deploy/lib.sh`).
+
+### 7.1 One-time setup of the target machine
+
+1. Install Docker (Docker Desktop on Windows/macOS, Docker Engine on Linux) and Git. On Windows the runner needs Git Bash's `bash` on `PATH`, and Docker Desktop must be running.
+2. Register a self-hosted runner for the repository: **Settings → Actions → Runners → New self-hosted runner**, then run the commands GitHub shows on that page (download, `config`, `run`). Docs: [Adding self-hosted runners](https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners/adding-self-hosted-runners). The registration token is shown only on that page and expires; never put it in the repository. For a public repository, keep the runner for this repository only: the `deploy` job runs only on pushes, never on pull requests from forks.
+3. Create the environment: **Settings → Environments → New environment → `staging`**. Optional: required reviewers (a deploy then waits for approval) and environment secrets `STAGING_DB_PASSWORD`, `STAGING_DB_ROOT_PASSWORD`, `STAGING_TOPUPNET_CALLBACK_SECRET`, `STAGING_ELECTROCO_SIGNING_KEY`.
+4. Instead of (or as well as) secrets, copy `deploy/staging.env.example` to `~/.paylink-deploy/paylink-staging.env` on the machine and fill it in. A secret that is set wins over the file. Set the database passwords **before the first deploy**: MySQL reads them only when it creates its data volume.
+5. Turn the deploy job on: **Settings → Secrets and variables → Actions → Variables → New repository variable** `STAGING_DEPLOY` = `true`. Until it is set the job is skipped, so pushes to `main` never wait for a runner that does not exist yet.
+
+### 7.2 What the deploy job does
+
+Trigger: a push to `main` (a merged PR) or a `phase-*` / `final` tag, after `Build, lint, test` and `Docker images and stack smoke test` pass. Pull requests and other branches never deploy, and nothing deploys until the variable `STAGING_DEPLOY` is `true` (7.1 step 5).
+
+```mermaid
+flowchart LR
+    A[CI green on main or tag] --> B[Build images<br/>tag = short SHA] --> C[mysqldump backup<br/>keep last 5] --> D[compose up new tag] --> E{/health/ready<br/>within 180 s?}
+    E -->|yes| F[current = new tag<br/>previous = old tag]
+    E -->|no| G[print api logs] --> H[compose up old tag] --> I[job fails, red X]
+```
+
+- Only one deploy or rollback runs at a time (concurrency group `deploy-staging`, shared by both workflows, plus a lock folder on the machine). A newer push to `main` waits; it does not cancel a running deploy.
+- The health check is `GET /health/ready` (the API is up and MySQL is reachable) from the expected image, plus `GET /health/live` of the mock billers.
+- Exit codes: `0` deployed, `1` failed and rolled back (or nothing to roll back to on the very first deploy), `2` the rollback failed too.
+- The images of earlier tags stay on the machine, so a rollback needs no rebuild. To free space, delete old ones with `docker image rm paylink/api:<tag> paylink/mock-billers:<tag>`, but keep `current` and `previous`.
+
+### 7.3 Rolling back
+
+- **Automatic:** when a new version is not healthy in time, `deploy.sh` starts the version that was running before and the job fails. Nothing to do except fix the bug and push again.
+- **Manual, from GitHub:** **Actions → Rollback staging → Run workflow**. Leave `tag` empty to go back to `previous`, or type a short SHA that was deployed before (see `history.log`). The workflow file must be on the default branch to show up there.
+- **Manual, on the machine:**
+
+  ```bash
+  cd <repository checkout>                 # any clone at main
+  bash deploy/rollback.sh                  # back to "previous"
+  bash deploy/rollback.sh 3f9c2ab          # back to a named tag
+  cat ~/.paylink-deploy/paylink-staging/history.log
+  ```
+
+  If the rollback target is not healthy either, the script starts the version that was running again.
+
+### 7.4 Database migrations: what a rollback does NOT undo
+
+A rollback changes only the **application images**. The API applies EF Core migrations at startup (`Database:MigrateOnStartup` is `true` in `appsettings.json`), and nothing ever runs a migration backwards. That is safe here because PayLink's migrations only **add** tables and columns: the older version ignores what it does not know and keeps working on the newer schema.
+
+If a migration itself is wrong:
+
+1. **Forward fix (preferred):** write a new migration that repairs the schema or data, and deploy it as a normal commit. No data is lost.
+2. **Restore the backup** taken just before the deploy, if data was damaged and a forward fix is not possible. Every change made after the backup is lost (payments, top-ups), so the team agrees first:
+
+   ```bash
+   bash deploy/rollback.sh                  # first: the app version that matches the old schema
+   ls ~/.paylink-deploy/paylink-staging/backups/
+   bash deploy/restore-db.sh ~/.paylink-deploy/paylink-staging/backups/<time>-before-<tag>.sql.gz --yes
+   ```
+
+   `restore-db.sh` stops the api, drops and recreates the database from the dump (tables, data and the append-only triggers), starts the api and checks its health.
+
+A migration that **drops or renames** a column breaks the rollback of the app, so such a change is split over two releases (expand, then contract): first add the new column and stop using the old one, and only in a later release remove it.
+
+### 7.5 Rehearsing a failed deploy
+
+Do this on a test project, so the real staging stack is not touched. It builds no new code: the "broken" image is the good one listening on the wrong port, so its health check fails.
+
+```bash
+export DEPLOY_PROJECT=paylink-deploytest API_PORT=6180 MOCK_BILLERS_PORT=6190 DB_PORT=6317 HEALTH_TIMEOUT=45
+IMAGE_TAG=rehearsal-good docker compose build
+printf 'FROM paylink/api:rehearsal-good\nENV ASPNETCORE_HTTP_PORTS=9999\n' | docker build -t paylink/api:rehearsal-broken -
+docker tag paylink/mock-billers:rehearsal-good paylink/mock-billers:rehearsal-broken
+
+bash deploy/deploy.sh rehearsal-good     # SUCCESS: 'rehearsal-good' is deployed and healthy.     exit 0
+bash deploy/deploy.sh rehearsal-broken   # ... did not start or did not become healthy within 45s ...
+                                         # ROLLING BACK automatically to 'rehearsal-good'         exit 1
+curl http://localhost:6180/health/ready  # Healthy, served by rehearsal-good
+
+# clean up the test project only
+docker compose -p paylink-deploytest down --volumes
+docker image rm paylink/api:rehearsal-good paylink/api:rehearsal-broken paylink/mock-billers:rehearsal-good paylink/mock-billers:rehearsal-broken
+rm -rf ~/.paylink-deploy/paylink-deploytest ~/.paylink-deploy/paylink-deploytest.env
+```

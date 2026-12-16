@@ -1,12 +1,12 @@
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using Npgsql;
+using MySqlConnector;
 
 namespace PayLink.Api.Health;
 
 /// <summary>
-/// Readiness check: the API is only "ready" when it can run a query on PostgreSQL.
+/// Readiness check: the API is only "ready" when it can run a query on MySQL.
 /// </summary>
-public sealed class PostgresHealthCheck(IConfiguration configuration) : IHealthCheck
+public sealed class MySqlHealthCheck(IConfiguration configuration) : IHealthCheck
 {
     public const string ConnectionStringName = "PayLink";
 
@@ -22,15 +22,15 @@ public sealed class PostgresHealthCheck(IConfiguration configuration) : IHealthC
 
         try
         {
-            await using var connection = new NpgsqlConnection(connectionString);
+            await using var connection = new MySqlConnection(connectionString);
             await connection.OpenAsync(cancellationToken);
-            await using var command = new NpgsqlCommand("SELECT 1", connection);
+            await using var command = new MySqlCommand("SELECT 1", connection);
             await command.ExecuteScalarAsync(cancellationToken);
-            return HealthCheckResult.Healthy("PostgreSQL is reachable.");
+            return HealthCheckResult.Healthy("MySQL is reachable.");
         }
-        catch (Exception ex) when (ex is NpgsqlException or TimeoutException or InvalidOperationException)
+        catch (Exception ex) when (ex is MySqlException or TimeoutException or InvalidOperationException)
         {
-            return HealthCheckResult.Unhealthy("PostgreSQL is not reachable.", ex);
+            return HealthCheckResult.Unhealthy("MySQL is not reachable.", ex);
         }
     }
 }

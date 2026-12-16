@@ -1,6 +1,10 @@
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using PayLink.Contracts.Catalog;
+using PayLink.Modules.Catalog.Api;
+using PayLink.Modules.Catalog.Application;
+using PayLink.Modules.Catalog.Infrastructure;
 using PayLink.SharedKernel.Modules;
 
 namespace PayLink.Modules.Catalog;
@@ -17,13 +21,22 @@ public sealed class CatalogModule : IModule
 
     public IServiceCollection AddModule(IServiceCollection services, IConfiguration configuration)
     {
-        // Phase 2: register this module's services here.
+        services.AddOptions<CatalogOptions>().Bind(configuration.GetSection(CatalogOptions.GlobalRangeSection));
+
+        // The connection string is read when the first DbContext is created, so tests can replace it.
+        services.AddDbContext<CatalogDbContext>((provider, options) => CatalogDbContext.Configure(
+            options,
+            provider.GetRequiredService<IConfiguration>().GetConnectionString("PayLink")
+                ?? throw new InvalidOperationException("ConnectionStrings:PayLink is not set.")));
+
+        services.AddScoped<CatalogManager>();
+
+        // What other modules may use, through PayLink.Contracts.
+        services.AddScoped<IBillerCatalog, BillerCatalog>();
+
+        services.AddHostedService<CatalogDatabaseInitializer>();
         return services;
     }
 
-    public IEndpointRouteBuilder MapEndpoints(IEndpointRouteBuilder endpoints)
-    {
-        // Phase 2: map endpoints under /api/catalog, tagged "Biller Catalog" for OpenAPI.
-        return endpoints;
-    }
+    public IEndpointRouteBuilder MapEndpoints(IEndpointRouteBuilder endpoints) => endpoints.MapCatalogEndpoints(DisplayName);
 }

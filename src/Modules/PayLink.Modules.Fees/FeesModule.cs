@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using PayLink.Contracts.Fees;
+using PayLink.Modules.Fees.Application;
 using PayLink.SharedKernel.Modules;
 
 namespace PayLink.Modules.Fees;
@@ -17,13 +20,19 @@ public sealed class FeesModule : IModule
 
     public IServiceCollection AddModule(IServiceCollection services, IConfiguration configuration)
     {
-        // Phase 2: register this module's services here.
+        services.AddOptions<FeesOptions>().Bind(configuration.GetSection(FeesOptions.SectionName));
+
+        // Scoped + IOptionsSnapshot: each request reads the current fee rules, so an edited
+        // appsettings.json applies to the next quote without a redeploy (FR-24).
+        services.AddScoped<IFeeCalculator>(provider => new FeeCalculator(
+            provider.GetRequiredService<IOptionsSnapshot<FeesOptions>>().Value,
+            provider.GetRequiredService<TimeProvider>()));
         return services;
     }
 
     public IEndpointRouteBuilder MapEndpoints(IEndpointRouteBuilder endpoints)
     {
-        // Phase 2: map endpoints under /api/fees, tagged "Fees and Commissions" for OpenAPI.
+        // Fees are shown inside the payment inquiry (Quote), so this module has no endpoints of its own yet.
         return endpoints;
     }
 }

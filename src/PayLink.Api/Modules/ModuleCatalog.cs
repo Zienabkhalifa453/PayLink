@@ -1,6 +1,7 @@
 using PayLink.Modules.Accounts;
 using PayLink.Modules.BillerIntegration;
 using PayLink.Modules.Catalog;
+using PayLink.Modules.Configuration;
 using PayLink.Modules.Fees;
 using PayLink.Modules.Fraud;
 using PayLink.Modules.Notifications;
@@ -26,6 +27,7 @@ public static class ModuleCatalog
         new NotificationsModule(),
         new FraudModule(),
         new ReconciliationModule(),
+        new ConfigurationModule(),
     ];
 
     public static IServiceCollection AddPayLinkModules(this IServiceCollection services, IConfiguration configuration)
