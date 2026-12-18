@@ -75,12 +75,13 @@ Drafted by the AI from the session transcripts on 2026-12-16; **the team checks 
 | P30 | 2026-12-18 | Zienab Alaa | Testing (load test) | Claude Code (Claude Opus 5.5) | "i need to make the all need things that required in project file to finilize it now" | Wrote the k6 load test (`loadtest/payments.js`) and the database checks (`loadtest/checks.sql`), and ran them on a separate stack. Three mistakes along the way: (1) its AquaCo account numbers ended in 201 every 100 payments, the mock's "account closed" scenario, so 20 payments were refunded; (2) its first NFR-03 run "passed" only because k6 had too few virtual users, which limited the load; (3) it first read idle pooled connections after a run as connections held by the API. | **Fixed.** (1) Accounts now end in 5; PayLink had refunded the 20 correctly. (2) With 1,200 virtual users the real problem showed (P31). (3) It sampled again *during* the run and corrected its reading. |
 | P31 | 2026-12-18 | Zienab Alaa | Performance | Claude Code (Claude Opus 5.5) | (same session as P30) | Found why NFR-03 failed: `CheckAndHoldAsync` holds a Payments connection and transaction while Fraud and the Accounts wallet hold take their own connections, so a burst used up the pool of 100 ("All pooled connections are in use"; up to 85 connections idle in an open transaction). Proposed raising the pool to 400 and MySQL's limit to 500, and named the lasting fix (no connection held while waiting for another). | **Accepted** as a configuration change; both load tests pass with it. The code fix changes the payment flow, so we left it for later and wrote it in the report and the quality analysis. |
 | P32 | 2026-12-18 | Zienab Alaa | DevOps (Git) | Claude Code (Claude Opus 5.5) | (same session as P30) | Ran `git switch --detach` by mistake while reading the code, although we run Git ourselves. | **Fixed.** It told us at once and switched back to our branch; no file had changed. |
+| P33 | 2026-12-18 | Zienab Alaa | DevOps (CD) | Claude Code (Claude Opus 5.5) | "can you make this" (the staging deploy) | Prepared the laptop: wrote the staging env file with random secrets outside the repository (it never printed them), downloaded the GitHub runner and checked its SHA-256, added a start script that puts Git Bash first on `PATH`, and rehearsed `deploy.sh` on a throwaway compose project. The steps that need our GitHub account (runner token, `staging` environment, `STAGING_DEPLOY`, fork-PR approval) were left to us, and we did them. | **Accepted.** The re-run of the `final` CI run deployed `3a8ec1e` to staging in 49 s, and `/health/ready` answered `Healthy`. |
 
 ## Summary (Phase 2)
 
 | Metric | Value |
 |---|---|
-| Entries | 23 (P10-P32) |
-| Accepted | 11 (P10, P11, P12, P17, P18, P19, P23, P25, P27, P28, P31) |
+| Entries | 24 (P10-P33) |
+| Accepted | 12 (P10, P11, P12, P17, P18, P19, P23, P25, P27, P28, P31, P33) |
 | Fixed | 12 (P13, P14, P15, P16, P20, P21, P22, P24, P26, P29, P30, P32) |
 | AI errors caught by our build, tests or review | 12 (P13, P14, P15, P16, P20, P21, P22, P24, P26, P29, P30, P32) |
