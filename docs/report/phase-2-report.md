@@ -93,8 +93,9 @@ story in 1.2, the failing tests were committed before the code (the "red" and "g
   and what would change to add them.
 - **Load test not run.** NFR-02 (100 payments/s for 60 s) and NFR-03 (one biller down) were **not measured**.
   The quality analysis ([quality-analysis.md](../adr/quality-analysis.md)) says so; no throughput figure is claimed.
-- Seven early commits (`9c40954` … `d150fa8`) do not name the AI tool in the subject, as brief §5 asks. We did not
-  rewrite pushed history; this report records it.
+- Seven early commits (`9c40954` … `d150fa8`) and `16c6c95` ("Add CI coverage gate and Phase 2 docs", written with
+  Claude Code, prompt log P27-P29) do not name the AI tool in the subject, as brief §5 asks. We did not rewrite
+  pushed history; this report records it.
 
 ## 6. Results
 
