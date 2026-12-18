@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
+  Bell,
   BookOpenCheck,
   Building2,
   FileSearch,
@@ -22,6 +23,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { api } from '../lib/api';
+import { useNewMessageCount } from '../lib/messages';
 import { useProfile } from '../lib/queries';
 import { sessionStore, useSession } from '../lib/session';
 import { useTheme } from '../lib/theme';
@@ -55,6 +57,7 @@ const navigation: NavGroup[] = [
       { to: '/pay', label: 'Pay a bill', icon: <Zap className="size-4" />, roles: ['CUSTOMER'] },
       { to: '/payments', label: 'Payments', icon: <ReceiptText className="size-4" />, roles: ['CUSTOMER', ...staff] },
       { to: '/wallet', label: 'Wallet', icon: <Wallet className="size-4" />, roles: ['CUSTOMER', 'AGENT'] },
+      { to: '/messages', label: 'Messages', icon: <Bell className="size-4" />, roles: ['CUSTOMER'] },
       { to: '/agent', label: 'Cash top-up', icon: <HandCoins className="size-4" />, roles: ['AGENT'] },
     ],
   },
@@ -131,6 +134,7 @@ export function Layout() {
           <Logo compact />
         </div>
         <div className="flex-1" />
+        <MessagesBell />
         <UserMenu />
       </header>
 
@@ -231,9 +235,40 @@ function SidebarFooter() {
   );
 }
 
+/** The customer's messages (US-8.01), with how many arrived since Messages was last opened. */
+function MessagesBell() {
+  const session = useSession();
+  const count = useNewMessageCount();
+  if (session?.role !== 'CUSTOMER') return null;
+
+  return (
+    <NavLink
+      to="/messages"
+      aria-label={count > 0 ? `Messages, ${count} new` : 'Messages'}
+      title="Messages"
+      className={({ isActive }) =>
+        cn(
+          'relative rounded-xl p-2.5 transition-colors',
+          isActive
+            ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-200'
+            : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-900',
+        )
+      }
+    >
+      <Bell className="size-5" />
+      {count > 0 && (
+        <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[11px] font-semibold text-white ring-2 ring-zinc-50 dark:ring-zinc-950">
+          {count > 9 ? '9+' : count}
+        </span>
+      )}
+    </NavLink>
+  );
+}
+
 function UserMenu() {
   const session = useSession();
   const profile = useProfile();
+  const newMessages = useNewMessageCount();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
 
@@ -284,6 +319,21 @@ function UserMenu() {
               </div>
             </div>
             <div className="my-1 h-px bg-zinc-100 dark:bg-zinc-800" />
+            {session.role === 'CUSTOMER' && (
+              <NavLink
+                to="/messages"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              >
+                <Bell className="size-4" />
+                My messages
+                {newMessages > 0 && (
+                  <Badge tone="danger" className="ml-auto">
+                    {newMessages} new
+                  </Badge>
+                )}
+              </NavLink>
+            )}
             <NavLink
               to="/scenarios"
               onClick={() => setOpen(false)}
