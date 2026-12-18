@@ -8,7 +8,18 @@
 Phase 1 fixed PostgreSQL 16 as the database. In Phase 2, after the Accounts and Wallet module was built
 on PostgreSQL, the team decided to move to MySQL.
 
-**Why:** _to be completed by the team (for example: a course requirement, or the team's experience with MySQL)._
+**Why:**
+
+1. **The team already works with MySQL.** MySQL Server 8.0 is installed and running on our development
+   machine (as a Windows service on port 3306), and it is the database the team knows best. On PostgreSQL
+   we had to set up an extra tool (pgAdmin) just to look at our own tables.
+   This is also why the stack uses host port **3307**: 3306 is taken by that MySQL.
+2. **Nothing tied us to PostgreSQL.** Phase 1 listed PostgreSQL 16 as a stack constraint (README, Phase 1
+   report, prompt-log constraints), but no document gives a reason for it, so no requirement depended on it.
+3. **It was the cheapest moment to switch.** Only the Accounts module stored data (see below). Later, with
+   Payments, the ledger and Reconciliation on the database, the same switch would have touched every module.
+
+We knew what we gave up (the PostgreSQL features in the table below, and transactional DDL) and accepted it.
 
 Only the Accounts module stores data so far, and only its `Infrastructure` folder talks to the database,
 so the business rules, fees, fraud checks and payment states do not change.
@@ -45,7 +56,8 @@ so the business rules, fees, fraud checks and payment states do not change.
 
 ## Alternatives considered
 
-- **Stay on PostgreSQL.** Fewer workarounds (TRUNCATE triggers, partial indexes, transactional DDL); not chosen, see *Why* above.
+- **Stay on PostgreSQL.** Fewer workarounds (TRUNCATE triggers, partial indexes, transactional DDL); not chosen:
+  the team works with MySQL, and every workaround is covered by a test (see *How it is verified*).
 - **Oracle's MySql.EntityFrameworkCore provider.** Pomelo is more widely used and supports the EF Core features above.
 
 ## How it is verified

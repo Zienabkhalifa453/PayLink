@@ -1,6 +1,6 @@
 # PayLink CI
 #
-# Stage 1 (build-test):  restore -> lint -> build -> test + coverage report
+# Stage 1 (build-test):  restore -> lint -> build -> test + coverage report -> coverage gate (>= 70% lines, NFR-06)
 # Stage 2 (docker):      build images -> start full stack -> health checks -> tear down
 # Stage 3 (deploy):      pushes to main and phase-*/final tags only, on the self-hosted runner:
 #                        build images tagged with the short commit SHA -> deploy/deploy.sh
@@ -78,11 +78,25 @@ jobs:
         with:
           reports: TestResults/**/coverage.cobertura.xml
           targetdir: TestResults/coverage-report
-          reporttypes: HtmlInline;MarkdownSummaryGithub;TextSummary
+          reporttypes: HtmlInline;MarkdownSummaryGithub;TextSummary;JsonSummary
 
       - name: Publish coverage to job summary
         if: always()
         run: cat TestResults/coverage-report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
+
+      # NFR-06: the build fails below 70% line coverage. It measures all production code (coverage.runsettings),
+      # which is stricter than NFR-06's "domain and application layers" (18 Dec 2026: 77.8% overall, 95.3% domain + application).
+      - name: Coverage gate (NFR-06, at least 70% of lines)
+        run: |
+          coverage=$(jq -r '.summary.linecoverage' TestResults/coverage-report/Summary.json)
+          case "$coverage" in
+            ''|null|*[!0-9.]*) echo "::error::No line coverage found in Summary.json."; exit 1 ;;
+          esac
+          echo "Line coverage: ${coverage}% (minimum 70%)"
+          if awk -v c="$coverage" 'BEGIN { exit !(c < 70) }'; then
+            echo "::error::Line coverage ${coverage}% is below the 70% minimum (NFR-06)."
+            exit 1
+          fi
 
       - name: Upload test results and coverage
         if: always()
