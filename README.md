@@ -91,4 +91,5 @@ and talk to each other only through public interfaces. Architecture tests fail i
 - [Quality analysis: performance, availability, modifiability](docs/adr/quality-analysis.md)
 - [Design patterns: problem, before, AI prompt, critique, final code](docs/design-patterns.md)
 - [Deployment comparison: local vs two cloud options](docs/devops/deployment-comparison.md)
+- [Load test: 100 payments/s, and one biller down (k6, NFR-02/NFR-03)](loadtest/README.md)
 - AI prompt log: `docs/prompt-log.md`
