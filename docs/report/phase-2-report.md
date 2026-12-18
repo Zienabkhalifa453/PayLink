@@ -91,8 +91,12 @@ story in 1.2, the failing tests were committed before the code (the "red" and "g
   is a scheduled batch over the billers' daily settlement files, and its results still reach Notifications through
   Payments' outbox. There is no broker container and no service split in `docker compose`; ADR-004 explains why
   and what would change to add them.
-- **Load test not run.** NFR-02 (100 payments/s for 60 s) and NFR-03 (one biller down) were **not measured**.
-  The quality analysis ([quality-analysis.md](../adr/quality-analysis.md)) says so; no throughput figure is claimed.
+- **Load test** ([loadtest/README.md](../../loadtest/README.md), k6 in Docker, one laptop). NFR-02 and NFR-03 pass,
+  but only after a configuration change: the first run with ElectroCo down used up the database connection pool
+  (100) and the outage spread to the other billers. A payment holds one connection while Fraud and the wallet hold
+  take theirs. We raised the pool to 400 and MySQL's limit to 500; the lasting fix (not holding a connection while
+  waiting for another) changes the payment flow and is left for later. After an outage, stuck and Unknown payments
+  are recovered one at a time, slowly (about an hour for 2,000), with the money held.
 - Seven early commits (`9c40954` … `d150fa8`) and `16c6c95` ("Add CI coverage gate and Phase 2 docs", written with
   Claude Code, prompt log P27-P29) do not name the AI tool in the subject, as brief §5 asks. We did not rewrite
   pushed history; this report records it.
@@ -108,4 +112,5 @@ story in 1.2, the failing tests were committed before the code (the "red" and "g
 | Line coverage, all production code | **77.8%** (6,182 of 7,946 lines); branch coverage 80.2% |
 | Line coverage, domain and application layers (NFR-06) | **95.3%** (1,056 of 1,107 lines), target ≥ 70% |
 | Coverage gate in CI | The build fails below 70% line coverage of all production code (stricter than NFR-06) |
-| Load test (NFR-02, NFR-03) | Not run; no throughput figure is claimed |
+| Load test NFR-02 (18 Dec 2026): 100 payments/s for 60 s | **Pass.** 6,000 of 6,000 Completed, 0 dropped, 0 HTTP errors, 0 double charges, 0 negative balances |
+| Load test NFR-03: ElectroCo down for the whole run | **Pass** (pool 400). AquaCo and TopUpNet 2,000 of 2,000 Completed each (100%, as with all billers up); ElectroCo's 2,001 payments Unknown with the money held. With the default pool of 100: **fail** (pool used up) |

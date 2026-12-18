@@ -14,7 +14,8 @@ services:
     restart: unless-stopped
     # Binary logging is on by default; without this, only a SUPER user may create triggers,
     # and the migrations (run by the app user) create the append-only ledger and audit triggers.
-    command: ["--log-bin-trust-function-creators=ON"]
+    # max-connections 500 (MySQL's default is 151) leaves room for the API's pool of 400 (see the api service).
+    command: ["--log-bin-trust-function-creators=ON", "--max-connections=500"]
     environment:
       MYSQL_DATABASE: ${DB_NAME:-paylink}
       MYSQL_USER: ${DB_USER:-paylink}
@@ -57,7 +58,9 @@ services:
     restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
-      ConnectionStrings__PayLink: "Server=db;Port=3306;Database=${DB_NAME:-paylink};User=${DB_USER:-paylink};Password=${DB_PASSWORD:-paylink_dev}"
+      # Maximum Pool Size 400 (the default is 100): a payment holds one connection while Fraud and the wallet hold
+      # take theirs, so a burst can use up a small pool. Load test NFR-03, loadtest/README.md.
+      ConnectionStrings__PayLink: "Server=db;Port=3306;Database=${DB_NAME:-paylink};User=${DB_USER:-paylink};Password=${DB_PASSWORD:-paylink_dev};Maximum Pool Size=400"
       Billers__MockBaseUrl: http://mock-billers:8080
       Notifications__ProviderBaseUrl: http://mock-billers:8080
       # Where TopUpNet (in its container) sends results: the api container.
