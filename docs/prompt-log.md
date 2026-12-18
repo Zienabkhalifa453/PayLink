@@ -76,12 +76,13 @@ Drafted by the AI from the session transcripts on 2026-12-16; **the team checks 
 | P31 | 2026-12-18 | Zienab Alaa | Performance | Claude Code (Claude Opus 5.5) | (same session as P30) | Found why NFR-03 failed: `CheckAndHoldAsync` holds a Payments connection and transaction while Fraud and the Accounts wallet hold take their own connections, so a burst used up the pool of 100 ("All pooled connections are in use"; up to 85 connections idle in an open transaction). Proposed raising the pool to 400 and MySQL's limit to 500, and named the lasting fix (no connection held while waiting for another). | **Accepted** as a configuration change; both load tests pass with it. The code fix changes the payment flow, so we left it for later and wrote it in the report and the quality analysis. |
 | P32 | 2026-12-18 | Zienab Alaa | DevOps (Git) | Claude Code (Claude Opus 5.5) | (same session as P30) | Ran `git switch --detach` by mistake while reading the code, although we run Git ourselves. | **Fixed.** It told us at once and switched back to our branch; no file had changed. |
 | P33 | 2026-12-18 | Zienab Alaa | DevOps (CD) | Claude Code (Claude Opus 5.5) | "can you make this" (the staging deploy) | Prepared the laptop: wrote the staging env file with random secrets outside the repository (it never printed them), downloaded the GitHub runner and checked its SHA-256, added a start script that puts Git Bash first on `PATH`, and rehearsed `deploy.sh` on a throwaway compose project. The steps that need our GitHub account (runner token, `staging` environment, `STAGING_DEPLOY`, fork-PR approval) were left to us, and we did them. | **Accepted.** The re-run of the `final` CI run deployed `3a8ec1e` to staging in 49 s, and `/health/ready` answered `Healthy`. |
+| P34 | 2026-12-18 | Zienab Alaa | DevOps (CD) | Claude Code (Claude Opus 5.5) | "why thia ??" (screenshot: `main` has a red X) | Found why the second deploy of the same commit failed (the `final` tag pushed again, run 50370890403). CI rebuilt tag `3a8ec1e` into a new image, docker compose left the running containers on the old image, and `deploy.sh`, which it had written in step 13, recognised the new version only by its image *name*. So it waited 180 s for a name that never appeared and reported a failure, while staging stayed healthy on the old build. Changed `deploy/lib.sh` to compare image ids and to recreate the api and mock-billers containers when they do not run the tag's current image. | **Fixed.** Tested on a throwaway compose project: deploy a tag, rebuild the same tag into a new image, deploy it again → the containers are recreated and the deploy passes. The new check also finds the stale container on the real staging stack. |
 
 ## Summary (Phase 2)
 
 | Metric | Value |
 |---|---|
-| Entries | 24 (P10-P33) |
+| Entries | 25 (P10-P34) |
 | Accepted | 12 (P10, P11, P12, P17, P18, P19, P23, P25, P27, P28, P31, P33) |
-| Fixed | 12 (P13, P14, P15, P16, P20, P21, P22, P24, P26, P29, P30, P32) |
-| AI errors caught by our build, tests or review | 12 (P13, P14, P15, P16, P20, P21, P22, P24, P26, P29, P30, P32) |
+| Fixed | 13 (P13, P14, P15, P16, P20, P21, P22, P24, P26, P29, P30, P32, P34) |
+| AI errors caught by our build, tests or review | 13 (P13, P14, P15, P16, P20, P21, P22, P24, P26, P29, P30, P32, P34) |

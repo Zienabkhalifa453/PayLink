@@ -78,6 +78,9 @@ story in 1.2, the failing tests were committed before the code (the "red" and "g
   (commit `3a8ec1e`) passed all three jobs; "Deploy to staging" took 49 s. Staging then answered `Healthy` on
   `/health/ready` (port 6080), with all three containers on image tag `3a8ec1e`. The automatic and manual
   rollback were rehearsed locally only, not through the runner.
+- A second deploy of the **same** commit (the `final` tag pushed again) failed: the rebuilt image was not
+  started, and `deploy.sh` recognised the new version only by its image name. Staging stayed healthy on the
+  first build. `deploy/lib.sh` now compares image ids and recreates the containers when needed (prompt log P34).
 - The runner only runs while it is started on that laptop. Because the repository is public, workflows from
   outside contributors' pull requests need approval before they run (Settings → Actions), so code from a fork
   never runs on the laptop.

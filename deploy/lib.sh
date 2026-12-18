@@ -85,6 +85,18 @@ images_exist() {
   docker image inspect "paylink/api:$1" "paylink/mock-billers:$1" >/dev/null 2>&1
 }
 
+# True when the service's container runs the image that paylink/<service>:<tag> points to NOW. Compared by
+# image id, not by name: deploying the same tag again (a re-run, or a tag pushed again) rebuilds it, and the
+# name then points to a new image while the running container still has the old one.
+runs_tag_image() {
+  local service="$1" tag="$2" cid want have
+  cid="$(compose ps -q "$service" 2>/dev/null || true)"
+  [ -n "$cid" ] || return 1
+  want="$(docker image inspect -f '{{.Id}}' "paylink/$service:$tag" 2>/dev/null)" || return 1
+  have="$(docker inspect -f '{{.Image}}' "$cid" 2>/dev/null)" || return 1
+  [ "$want" = "$have" ]
+}
+
 known_tags() {
   docker image ls paylink/api --format '{{.Tag}}' | grep -v '^<none>$' | tr '\n' ' '
 }
@@ -122,7 +134,7 @@ wait_healthy() {
   log "Waiting up to ${HEALTH_TIMEOUT}s for $url"
   while [ "$SECONDS" -lt "$deadline" ]; do
     image="$(compose ps --format '{{.Image}}' api 2>/dev/null || true)"
-    if [ "$image" = "paylink/api:$tag" ] && body="$(curl --fail --silent --show-error --max-time 5 "$url" 2>/dev/null)"; then
+    if runs_tag_image api "$tag" && body="$(curl --fail --silent --show-error --max-time 5 "$url" 2>/dev/null)"; then
       log "API is ready: $(printf '%s' "$body" | tr -d '\r\n' | tr -s ' ')"
       if curl --fail --silent --max-time 5 "http://$HEALTH_HOST:$MOCK_BILLERS_PORT/health/live" >/dev/null; then
         log "Mock billers are live."
@@ -153,6 +165,15 @@ switch_to() {
   if ! compose up --detach --no-build --pull never --remove-orphans; then
     err "docker compose up failed for $tag"
     return 1
+  fi
+  # docker compose keeps a container when its image NAME is unchanged, even if the tag was rebuilt into a new
+  # image (the same commit deployed twice). Recreate the app containers then, so the new image really runs.
+  if ! runs_tag_image api "$tag" || ! runs_tag_image mock-billers "$tag"; then
+    log "'$tag' was rebuilt since its containers started: recreating api and mock-billers."
+    if ! compose up --detach --no-build --pull never --no-deps --force-recreate api mock-billers; then
+      err "docker compose up --force-recreate failed for $tag"
+      return 1
+    fi
   fi
   wait_healthy "$tag"
 }
