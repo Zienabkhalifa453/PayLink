@@ -60,6 +60,36 @@ machines, only the relay's last step changes:
 
 Modules, events, handlers and the outbox table stay as they are.
 
+## Notifications and Reconciliation: what is event-driven, and what is not
+
+Phase 2 step 11 asks to "move from the in-process event bus to a real message broker, **or at least an outbox
+design written up in an ADR**". We chose the second option, on purpose. What runs in `docker compose` today
+(services `db`, `mock-billers`, `api`):
+
+| Module | How it is triggered | Why |
+|---|---|---|
+| **Notifications** | **Event-driven.** It subscribes to `PaymentCompleted` and `PaymentFailed`, delivered from the outbox, at least once. It knows nothing about Payments' tables or classes. | A message belongs to something that *happened* to a payment, so an event is the natural trigger. Its own retries (30/60/120 s, US-8.02) run on its own timer, so a slow SMS provider never slows a payment. |
+| **Reconciliation** | **Scheduled batch**, not event-driven: `ReconciliationWorker` checks every `Reconciliation:PollMinutes` (15) for days to reconcile; staff (support, admin) can also start a run (`POST /api/reconciliation/runs`). | Its input is not an event, it is the biller's **settlement file for a whole day**, ready the next morning (`FileDueTime` 06:00, D-13, D-17). Reacting to each `PaymentCompleted` would compare a payment against a file that does not exist yet. A day-by-day job is what the business process is. |
+
+Reconciliation still takes part in the event flow: when it settles an Unknown payment, it reports the result
+through `IBillerResultSink` like any biller answer, so Payments saves the new state **and** its outbox event in
+one transaction, and Notifications tells the customer. No module calls Notifications directly.
+
+**What we did not do, and why.**
+
+- **No broker container (RabbitMQ) in `docker compose`.** Every publisher and consumer runs in the `api`
+  process, so a broker adds a container, a client library and a second store of messages without removing
+  any failure. The outbox already gives what a broker would: no lost event after a crash (tested), retries,
+  and duplicates ignored by the consumer. A broker *without* the outbox would lose events (crash 1 above).
+- **No service split.** Moving Notifications or Reconciliation to their own containers means separate
+  deployments, their own databases and network failures between them, for a team of three and one demo machine.
+  ADR-001 keeps PayLink a modular monolith until a module needs to scale on its own.
+
+**When we would add the broker:** when a module moves to its own container, or the throughput target needs
+consumers on other machines. Then only the relay's last step changes (table above), and Notifications moves
+first because it is already only an event consumer. Reconciliation would move as its own scheduled container;
+it needs no queue, only access to the billers' files and to the Payments contract.
+
 ## Consequences
 
 - **Good:** no lost receipts after a crash; failed handlers are retried; parked rows keep their error;

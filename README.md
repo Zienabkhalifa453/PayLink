@@ -88,4 +88,7 @@ and talk to each other only through public interfaces. Architecture tests fail i
   [ADR-003: MySQL instead of PostgreSQL](docs/adr/ADR-003-mysql-database.md),
   [ADR-004: transactional outbox for payment events](docs/adr/ADR-004-transactional-outbox.md),
   [ADR-005: ElectroCo API v2 inside its adapter](docs/adr/ADR-005-electroco-api-v2.md)
+- [Quality analysis: performance, availability, modifiability](docs/adr/quality-analysis.md)
+- [Design patterns: problem, before, AI prompt, critique, final code](docs/design-patterns.md)
+- [Deployment comparison: local vs two cloud options](docs/devops/deployment-comparison.md)
 - AI prompt log: `docs/prompt-log.md`

@@ -66,7 +66,7 @@ story in 1.2, the failing tests were committed before the code (the "red" and "g
 
 ## 4. DevOps
 
-- **CI** (GitHub Actions, `.github/workflows/ci.yml`): restore → lint → build → tests with coverage → Docker images →
+- **CI** (GitHub Actions, `.github/workflows/ci.yml`): restore → lint → build → tests with coverage → coverage gate (≥ 70% lines, NFR-06) → Docker images →
   whole stack started with health checks.
 - **CD (step 13)**: on a push to `main` or a `phase-*`/`final` tag, a self-hosted runner backs up the database,
   starts the new images, waits for `/health/ready`, and rolls back to the previous images if the check fails.
@@ -85,9 +85,17 @@ story in 1.2, the failing tests were committed before the code (the "red" and "g
   failures per biller are Failed and Refunded payments.
 - `reversal.include_fee` is an appsettings option (`Payments:ReversalIncludeFee`), not yet one of the runtime
   configuration keys of US-11.01 (that screen handles money, rates and counts only).
-- ADR-003 (MySQL instead of PostgreSQL): the "Why" is still a placeholder for the team to write.
-- Seven early commits (`9c40954` … `d150fa8`) do not name the AI tool in the subject, as brief §5 asks. We did not
-  rewrite pushed history; this report records it.
+- ADR-003 (MySQL instead of PostgreSQL): the "Why" is written (the team works with MySQL, nothing tied us to
+  PostgreSQL, and only Accounts used the database when we switched).
+- **Event-driven scope (step 11).** Notifications is event-driven through the transactional outbox; Reconciliation
+  is a scheduled batch over the billers' daily settlement files, and its results still reach Notifications through
+  Payments' outbox. There is no broker container and no service split in `docker compose`; ADR-004 explains why
+  and what would change to add them.
+- **Load test not run.** NFR-02 (100 payments/s for 60 s) and NFR-03 (one biller down) were **not measured**.
+  The quality analysis ([quality-analysis.md](../adr/quality-analysis.md)) says so; no throughput figure is claimed.
+- Seven early commits (`9c40954` … `d150fa8`) and `16c6c95` ("Add CI coverage gate and Phase 2 docs", written with
+  Claude Code, prompt log P27-P29) do not name the AI tool in the subject, as brief §5 asks. We did not rewrite
+  pushed history; this report records it.
 
 ## 6. Results
 
@@ -96,3 +104,8 @@ story in 1.2, the failing tests were committed before the code (the "red" and "g
 | Build (Release, warnings as errors) | 0 warnings, 0 errors |
 | Lint (`dotnet format --verify-no-changes`) | clean |
 | Tests | 367 passed, 0 failed: 155 integration, 207 unit, 5 architecture |
+| Tests again, with coverage (18 Dec 2026) | 367 passed, 0 failed |
+| Line coverage, all production code | **77.8%** (6,182 of 7,946 lines); branch coverage 80.2% |
+| Line coverage, domain and application layers (NFR-06) | **95.3%** (1,056 of 1,107 lines), target ≥ 70% |
+| Coverage gate in CI | The build fails below 70% line coverage of all production code (stricter than NFR-06) |
+| Load test (NFR-02, NFR-03) | Not run; no throughput figure is claimed |

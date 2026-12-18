@@ -10,6 +10,7 @@ import type { Role } from './lib/types';
 import { AgentPage } from './pages/AgentPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
+import { MessagesPage } from './pages/MessagesPage';
 import { PayPage } from './pages/PayPage';
 import { PaymentPage } from './pages/PaymentPage';
 import { PaymentsPage } from './pages/PaymentsPage';
@@ -39,6 +40,7 @@ export function App() {
           <Route path="pay" element={<Only roles={['CUSTOMER']}><PayPage /></Only>} />
           <Route path="payments" element={<Only roles={['CUSTOMER', ...staff]}><PaymentsPage /></Only>} />
           <Route path="payments/:paymentId" element={<PaymentPage />} />
+          <Route path="messages" element={<Only roles={['CUSTOMER']}><MessagesPage /></Only>} />
           <Route path="wallet" element={<Only roles={['CUSTOMER', 'AGENT']}><WalletPage /></Only>} />
           <Route path="agent" element={<Only roles={['AGENT']}><AgentPage /></Only>} />
           <Route path="staff/users" element={<Only roles={staff}><UsersPage /></Only>} />
